@@ -1,0 +1,12 @@
+outputs/
+.ipynb_checkpoints/
+__pycache__/
+*.mp4
+*.mp3
+*.wav
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+.env
+*.pem

@@ -1,0 +1,10 @@
+transformers
+accelerate
+diffusers
+gradio
+edge-tts
+imageio
+imageio-ffmpeg
+ftfy
+safetensors
+sentencepiece
