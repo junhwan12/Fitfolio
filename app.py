@@ -215,14 +215,13 @@ JSON 이외의 설명은 절대 출력하지 마라.
 
 
 # =========================================================
-# 5. Qwen 메모리 완전 해제
+# 5. GPU 메모리 반환
 # =========================================================
 
-def unload_qwen(model, tokenizer):
+# 호출하기 전에 모델을 가리키는 변수를 모두 지워야 한다.
+# 참조가 하나라도 남아 있으면 GPU 메모리는 반환되지 않는다.
+def release_gpu_memory():
     print("\n[3/7] Qwen 메모리 해제 중...")
-
-    del model
-    del tokenizer
 
     gc.collect()
 
@@ -501,10 +500,9 @@ def make_video(exercise):
     # Qwen 완전 제거
     # -----------------------------------------------------
 
-    unload_qwen(
-        model,
-        tokenizer
-    )
+    del model, tokenizer
+
+    release_gpu_memory()
 
     # -----------------------------------------------------
     # STEP 4

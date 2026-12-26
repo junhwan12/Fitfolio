@@ -141,17 +141,18 @@ Qwen과 Wan2.1의 모델 생명주기를 분리하여 GPU 메모리 충돌 가�
 
 ### Explicit Memory Management
 
-Qwen 사용 후 모델 객체와 tokenizer를 명시적으로 제거합니다.
+Qwen 사용 후 모델을 로딩한 `make_video()`에서 모델 객체와 tokenizer의 참조를 제거한 뒤 GPU 메모리를 반환합니다.
 
 ```python
-del model
-del tokenizer
+del model, tokenizer
 
 gc.collect()
 
 torch.cuda.empty_cache()
 torch.cuda.ipc_collect()
 ```
+
+다른 함수에 모델을 넘겨 그 안에서 `del`을 실행하면 호출한 쪽의 참조가 남아 메모리가 반환되지 않습니다.
 
 이를 통해 다음 단계에서 사용할 GPU 메모리를 확보합니다.
 
@@ -186,7 +187,7 @@ Load Wan2.1
 Wan2.1에는 CPU Offloading을 적용합니다.
 
 ```python
-pipe.enable_model_cpu_offload()
+pipe.enable_sequential_cpu_offload()
 ```
 
 Diffusers는 모델 구성요소를 필요에 따라 CPU로 offload하여 GPU 메모리 사용량을 줄이는 방식을 지원합니다.
@@ -711,10 +712,9 @@ def make_video(exercise):
         model
     )
 
-    unload_qwen(
-        model,
-        tokenizer
-    )
+    del model, tokenizer
+
+    release_gpu_memory()
 ```
 
 처럼 함수 단위로 모델의 생명주기를 관리합니다.
