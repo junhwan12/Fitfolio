@@ -1,10 +1,105 @@
 # AI Workout Coach
 
-LLM, Text-to-Video, TTS를 하나의 Pipeline으로 연결하여 운동 교육용 숏폼 영상을 자동 생성하는 멀티모달 AI 프로젝트입니다.
+운동 이름을 입력하면 설명과 시범 영상 세 컷을 만들고 한국어 내레이션을 입히는 개인 학습 프로젝트입니다.
 
-사용자가 운동 이름을 입력하면 Qwen2.5-3B-Instruct가 운동 정보를 분석하고, 3개의 영상 Prompt와 한국어 나레이션을 포함한 구조화된 JSON을 생성합니다. 이후 Qwen을 메모리에서 해제한 뒤 Wan2.1 T2V 1.3B로 3개의 영상을 생성하고, Edge TTS와 FFmpeg를 이용해 나레이션을 결합하고 최종 영상을 완성합니다.
+**Qwen2.5**로 대본 작성 → **Wan2.1**로 영상 생성 → **Edge TTS · FFmpeg**로 음성 합성 및 편집
+
+## GPU 메모리 관리
+
+영상 생성 전에 Qwen 모델과 토크나이저 참조가 남아 있었습니다. 호출 함수에서 두 참조를 직접 제거한 뒤 [할당 메모리가 942 MiB에서 0 MiB로 줄어든 것을 확인했습니다](https://github.com/junhwan12/ai-workout-coach/commit/7e3433af91a59a60f9b3bea27780627816ffbf2b).
+
+RTX 5050과 Qwen2.5-0.5B로 측정했으며 영상·음성·편집 단계는 대체 코드로 실행했습니다. T4에서 3B 모델과 Wan2.1을 함께 사용하는 전체 과정은 추가 검증이 필요합니다.
+
+## 실행 및 학습 기록
+
+<details>
+<summary>설치와 실행</summary>
+
+## 9. Installation
+
+### 1. Python 환경 확인
+
+```bash
+python --version
+```
+
+### 2. GPU 확인
+
+```bash
+nvidia-smi
+```
+
+### 3. PyTorch 설치
+
+PyTorch는 서버의 CUDA 환경에 맞는 GPU 빌드를 설치합니다.
+
+예:
+
+```bash
+python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130
+```
+
+PyTorch 설치 후 확인:
+
+```bash
+python -c "import torch; print(torch.__version__); print(torch.version.cuda); print(torch.cuda.is_available()); print(torch.cuda.device_count())"
+```
+
+### 4. 프로젝트 의존성 설치
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 5. import 확인
+
+```bash
+python -c "import torch, transformers, diffusers, gradio, edge_tts; print('ALL IMPORT OK')"
+```
+
+### 6. FFmpeg 확인
+
+```bash
+ffmpeg -version
+```
+
+Ubuntu에서 FFmpeg가 없다면:
+
+```bash
+sudo apt update
+sudo apt install ffmpeg -y
+```
+
+### 7. 실행
+
+```bash
+python app.py
+```
 
 ---
+
+## 10. Hugging Face Models
+
+모델 가중치를 GitHub 저장소에 직접 포함하지 않고 Hugging Face Model ID를 코드에 기록합니다.
+
+### Qwen
+
+```text
+Qwen/Qwen2.5-3B-Instruct
+```
+
+### Wan2.1
+
+```text
+Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+```
+
+첫 실행 시 모델 파일이 Hugging Face에서 다운로드될 수 있습니다.
+
+</details>
+
+<details>
+<summary>모델과 GPU 메모리 관리</summary>
 
 ## 1. Project Overview
 
@@ -379,90 +474,10 @@ ai-workout-coach/
 
 `outputs/`는 생성된 영상과 음성 파일을 저장하는 디렉터리이며 GitHub에는 업로드하지 않습니다.
 
----
+</details>
 
-## 9. Installation
-
-### 1. Python 환경 확인
-
-```bash
-python --version
-```
-
-### 2. GPU 확인
-
-```bash
-nvidia-smi
-```
-
-### 3. PyTorch 설치
-
-PyTorch는 서버의 CUDA 환경에 맞는 GPU 빌드를 설치합니다.
-
-예:
-
-```bash
-python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130
-```
-
-PyTorch 설치 후 확인:
-
-```bash
-python -c "import torch; print(torch.__version__); print(torch.version.cuda); print(torch.cuda.is_available()); print(torch.cuda.device_count())"
-```
-
-### 4. 프로젝트 의존성 설치
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-### 5. import 확인
-
-```bash
-python -c "import torch, transformers, diffusers, gradio, edge_tts; print('ALL IMPORT OK')"
-```
-
-### 6. FFmpeg 확인
-
-```bash
-ffmpeg -version
-```
-
-Ubuntu에서 FFmpeg가 없다면:
-
-```bash
-sudo apt update
-sudo apt install ffmpeg -y
-```
-
-### 7. 실행
-
-```bash
-python app.py
-```
-
----
-
-## 10. Hugging Face Models
-
-모델 가중치를 GitHub 저장소에 직접 포함하지 않고 Hugging Face Model ID를 코드에 기록합니다.
-
-### Qwen
-
-```text
-Qwen/Qwen2.5-3B-Instruct
-```
-
-### Wan2.1
-
-```text
-Wan-AI/Wan2.1-T2V-1.3B-Diffusers
-```
-
-첫 실행 시 모델 파일이 Hugging Face에서 다운로드될 수 있습니다.
-
----
+<details>
+<summary>오류 대응과 알려진 한계</summary>
 
 ## 11. Error Handling & Troubleshooting
 
@@ -719,7 +734,10 @@ def make_video(exercise):
 
 처럼 함수 단위로 모델의 생명주기를 관리합니다.
 
----
+</details>
+
+<details>
+<summary>자동화와 저장소 관리</summary>
 
 ## 14. Automation
 
@@ -847,7 +865,10 @@ ai-workout-coach/
 
 모델 가중치와 생성 결과는 저장소에서 제외합니다.
 
----
+</details>
+
+<details>
+<summary>기술 스택과 참고 자료</summary>
 
 ## 18. Tech Stack
 
@@ -924,3 +945,5 @@ Input
 ```
 
 우선순위는 고품질 영상보다 전체 Pipeline을 실제 GPU 환경에서 안정적으로 한 번 완주하는 것입니다.
+
+</details>
