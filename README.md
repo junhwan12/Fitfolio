@@ -1,8 +1,41 @@
 # AI Workout Coach
 
-운동 이름을 입력하면 설명과 시범 영상 세 컷을 만들고 한국어 내레이션을 입히는 개인 학습 프로젝트입니다.
+운동 이름을 입력하면 운동 목적·방법·주의사항과 한국어 내레이션이 포함된 3컷 영상을 만드는 Gradio 앱입니다.
 
-**Qwen2.5**로 대본 작성 → **Wan2.1**로 영상 생성 → **Edge TTS · FFmpeg**로 음성 합성 및 편집
+## 실행 준비
+
+CUDA 지원 NVIDIA GPU, GPU 환경에 맞는 PyTorch, FFmpeg가 필요합니다. 첫 모델 다운로드와 Edge TTS 사용에는 네트워크 연결이 필요합니다.
+
+```bash
+git clone https://github.com/junhwan12/ai-workout-coach.git
+cd ai-workout-coach
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+가상환경에 [PyTorch](https://pytorch.org/get-started/locally/)의 CUDA 빌드를 설치한 후 아래 명령을 실행합니다.
+
+```bash
+python -m pip install -r requirements.txt
+python -c "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'"
+ffmpeg -version
+python app.py
+```
+
+[Gradio 열기](http://127.0.0.1:7860) → 운동 이름 입력 → 영상 생성 → 화면과 `outputs/final.mp4` 확인. 앱은 기본적으로 `0.0.0.0:7860`에서 수신합니다. 로컬에서만 사용할 때는 `app.py`의 `server_name`을 `127.0.0.1`로 변경하세요.
+
+## 코드 구조와 처리 순서
+
+[app.py](app.py)의 `make_video()`가 전체 과정을 제어합니다. [requirements.txt](requirements.txt)에 Python 의존성이 있고, 중간 파일과 결과물은 `outputs/`에 저장됩니다.
+
+| 단계 | 함수 | 처리 |
+|---|---|---|
+| 대본 | `create_workout_plan` | Qwen이 운동 설명과 장면별 프롬프트 생성 |
+| 영상 | `release_gpu_memory`, `generate_video` | Qwen 메모리 정리 후 Wan2.1로 세 컷 생성 |
+| 음성 | `generate_tts_sync` | Edge TTS로 컷별 한국어 음성 생성 |
+| 편집 | `merge_video_audio`, `concat_videos` | FFmpeg로 음성과 영상을 결합해 MP4 출력 |
+
+같은 출력 파일명을 재사용하므로 보관할 영상은 다음 실행 전에 복사하세요.
 
 ## GPU 메모리 관리
 
@@ -10,7 +43,7 @@
 
 RTX 5050과 Qwen2.5-0.5B로 측정했으며 영상·음성·편집 단계는 대체 코드로 실행했습니다. T4에서 3B 모델과 Wan2.1을 함께 사용하는 전체 과정은 추가 검증이 필요합니다.
 
-## 실행 및 학습 기록
+## 상세 가이드
 
 <details>
 <summary>설치와 실행</summary>
