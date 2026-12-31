@@ -1,0 +1,9 @@
+services:
+  web:
+    build: .
+    image: localhost/fitfolio-web:dev
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - .:/app:Z
+      - /app/node_modules
