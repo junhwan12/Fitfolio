@@ -1,9 +1,9 @@
 # 프로젝트 작업 지침
 
-모든 설명과 문서는 한국어로 작성한다. 이 저장소에는 두 프로젝트가 있다.
+모든 설명과 문서는 한국어로 작성한다.
 
-- 루트의 `app.py`: 개발을 중단한 AI Workout Coach. 코드와 이력을 보존하고 수정하지 않는다.
-- `fitfolio/`, `docs/fitfolio/`: 현재 개발 중인 FITFOLIO
+- `fitfolio/`, `docs/fitfolio/`: 개발 중인 FITFOLIO
+- 개발을 중단한 AI Workout Coach의 코드는 `ai-workout-coach-final` 태그에 보존한다. 이 태그를 옮기거나 지우지 않는다.
 
 FITFOLIO는 서비스 개발과 인프라 실무 학습을 병행한다. 빠른 완성보다 사용자가 직접 설계, 구축, 운영하고 설명할 수 있는 것이 중요하다.
 

@@ -1,6 +1,6 @@
 # FITFOLIO · UI 01
 
-WSL2 / Podman 개발용 화면이다. 운동 앱의 Python 환경과 무관하다. fitfolio 폴더에서 실행한다.
+WSL2 / Podman 개발용 화면이다. fitfolio 폴더에서 실행한다.
 
 ```sh
 podman-compose up -d --build   # 켜기
