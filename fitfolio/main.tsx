@@ -33,12 +33,27 @@ const initial = [
 ];
 const key = "fitfolio.demo.v1";
 type Records = { saved: number[][]; wear: Record<string, number[]> };
+// 품목 4개가 각자 맞는 자리의 번호인지 확인
+function isLook(x: unknown): x is number[] {
+  return (
+    Array.isArray(x) &&
+    x.length === 4 &&
+    x.every((n, s) => Number.isInteger(n) && Math.floor(n / 3) === s)
+  );
+}
+// 저장된 값은 손상될 수 있으므로 올바른 항목만 불러온다
 function load(): Records {
   try {
-    const raw = localStorage.getItem(key);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return { saved: [], wear: {} };
+    const data = JSON.parse(localStorage.getItem(key) ?? "null");
+    return {
+      saved: Array.isArray(data?.saved) ? data.saved.filter(isLook) : [],
+      wear: Object.fromEntries(
+        Object.entries(data?.wear ?? {}).filter(([, v]) => isLook(v)),
+      ) as Record<string, number[]>,
+    };
+  } catch {
+    return { saved: [], wear: {} };
+  }
 }
 function photo(n: number) {
   return (
