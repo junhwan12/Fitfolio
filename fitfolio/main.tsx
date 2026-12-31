@@ -12,21 +12,10 @@ import {
   ArrowLeftRight,
   X,
 } from "lucide-react";
-const names = [
-  "올리브 헌팅 재킷",
-  "블랙 봄버",
-  "카멜 셔켓",
-  "크림 케이블 니트",
-  "네이비 맨투맨",
-  "옥스퍼드 셔츠",
-  "워싱 블랙진",
-  "블루 데님",
-  "베이지 치노",
-  "스웨이드 모카신",
-  "화이트 스니커즈",
-  "블랙 로퍼",
-];
-const labels = ["아우터", "상의", "하의", "신발"];
+import { loadBody, sampleBody, saveBody, type Body } from "./body";
+import { BodySheet } from "./BodySheet";
+import { labels, names, photo } from "./clothes";
+import { Look } from "./Look";
 const initial = [
   [0, 3, 6, 9],
   [1, 4, 7, 10],
@@ -57,19 +46,6 @@ function load(): Records {
   } catch {
     return { saved: [], wear: {} };
   }
-}
-function photo(n: number) {
-  return (
-    <span
-      role="img"
-      aria-label={names[n]}
-      className={n > 8 ? "shoe" : "item"}
-      style={{
-        backgroundPosition:
-          (n % 3) * 50 + "% " + (n > 8 ? 50 : Math.floor(n / 3) * 50) + "%",
-      }}
-    />
-  );
 }
 type OptionsProps = {
   slot: number;
@@ -154,7 +130,9 @@ function App() {
     [tab, open] = useState(0),
     [slot, pick] = useState(-1),
     [records, set] = useState(load),
-    [error, warn] = useState(false);
+    [error, warn] = useState(false),
+    [body, setBody] = useState(loadBody),
+    [editing, edit] = useState(false);
   const look = sets[i],
     day = () => new Date().toLocaleDateString("sv-SE"),
     same = (x?: number[]) => x?.join() == look.join(),
@@ -167,6 +145,10 @@ function App() {
     } catch {
       warn(true);
     }
+  }
+  function changeBody(next: Body | null) {
+    setBody(next);
+    if (!saveBody(next)) warn(true);
   }
   function change(s: number, n: number) {
     update(
@@ -301,29 +283,16 @@ function App() {
                   </button>
                 ))}
               </div>
-              <PickerSheet
-                slot={slot}
-                look={look}
-                onPick={change}
-                onClose={() => pick(-1)}
-              />
               <p>교체할 품목을 선택하세요.</p>
             </div>
           ) : (
-            <div className="look">
-              {look.map((n, j) => (
-                <button
-                  key={j}
-                  aria-label={names[n] + " 교체"}
-                  onClick={() => {
-                    open(1);
-                    pick(j);
-                  }}
-                >
-                  {photo(n)}
-                </button>
-              ))}
-            </div>
+            <Look
+              look={look}
+              body={body ?? sampleBody}
+              sample={!body}
+              onPick={pick}
+              onEdit={() => edit(true)}
+            />
           )}
           <footer>
             <button className="blue" onClick={wear}>
@@ -352,6 +321,19 @@ function App() {
               {saved ? "저장됨" : "저장"}
             </button>
           </footer>
+          <PickerSheet
+            slot={slot}
+            look={look}
+            onPick={change}
+            onClose={() => pick(-1)}
+          />
+          {editing && (
+            <BodySheet
+              body={body}
+              onSave={changeBody}
+              onClose={() => edit(false)}
+            />
+          )}
         </main>
       )}
     </>

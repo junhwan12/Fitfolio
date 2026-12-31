@@ -119,6 +119,9 @@ footer {
   aspect-ratio: 1;
   width: 100%;
   background-size: 300% auto;
+}
+.shoe,
+.look button:nth-child(4) {
   mix-blend-mode: multiply;
 }
 .look {
@@ -132,7 +135,6 @@ footer {
 }
 .look button {
   position: absolute;
-  mix-blend-mode: multiply;
   background: transparent;
   padding: 0;
   transition: transform 0.2s;
@@ -159,6 +161,69 @@ footer {
   width: 33%;
   right: 7%;
   bottom: 14%;
+}
+.fit {
+  max-width: 480px;
+  margin: 14px auto 0;
+}
+.fit dl {
+  margin: 0;
+}
+.fit dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid #eee;
+  font-size: 14px;
+}
+.fit dt {
+  flex: none;
+  color: #636b78;
+}
+.fit dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  word-break: keep-all;
+}
+.fit p {
+  max-width: none;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.fit > button {
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.body-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+  margin: 12px 0 20px;
+}
+.body-fields label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.body-fields input {
+  width: 100%;
+  height: 48px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 1px solid #868b95;
+  border-radius: 14px;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.body-actions {
+  display: flex;
+  gap: 12px;
+}
+.body-actions button {
+  flex: 1;
+  height: 52px;
 }
 .grid {
   display: grid;
@@ -333,7 +398,8 @@ nav svg {
     background: rgb(21 22 25 / 0);
   }
 }
-.sheet > div {
+.sheet > div,
+.sheet > form {
   padding: 12px 5% 28px;
 }
 .sheet-head {
@@ -381,11 +447,13 @@ html:has(.sheet[open]) {
       transform: translateY(16px);
     }
   }
-  .sheet > div {
+  .sheet > div,
+  .sheet > form {
     padding: 20px 28px 28px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .look button,
   .sheet,
   .sheet::backdrop {
     transition: none;
