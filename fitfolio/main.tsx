@@ -5,6 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Grid2X2,
+  History,
+  House,
   Shirt,
   Check,
   ArrowLeftRight,
@@ -201,17 +203,22 @@ function App() {
     <>
       <header>
         <strong>FITFOLIO</strong>
-        <nav>
-          {["홈", "코디 편집", "기록"].map((x, j) => (
+        <nav aria-label="주요 메뉴">
+          {[
+            { name: "홈", Icon: House, to: 0, on: tab !== 2 },
+            { name: "기록", Icon: History, to: 2, on: tab === 2 },
+          ].map(({ name, Icon, to, on }) => (
             <button
-              key={x}
-              className={tab === j ? "active" : ""}
+              key={name}
+              className={on ? "active" : ""}
+              aria-current={on ? "page" : undefined}
               onClick={() => {
-                open(j);
+                open(to);
                 pick(-1);
               }}
             >
-              {x}
+              <Icon aria-hidden="true" />
+              {name}
             </button>
           ))}
         </nav>
