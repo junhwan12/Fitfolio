@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Bookmark,
@@ -71,16 +71,6 @@ function photo(n: number) {
     />
   );
 }
-const narrow = matchMedia("(max-width: 760px)");
-function useNarrow() {
-  return useSyncExternalStore(
-    (notify) => {
-      narrow.addEventListener("change", notify);
-      return () => narrow.removeEventListener("change", notify);
-    },
-    () => narrow.matches,
-  );
-}
 type OptionsProps = {
   slot: number;
   current: number;
@@ -106,7 +96,7 @@ function Options({ slot, current, onPick }: OptionsProps) {
     </div>
   );
 }
-// 모바일용 하단 선택 창. slot이 -1이면 닫힌다
+// 품목 교체 창. 모바일은 하단, PC는 가운데에 뜬다. slot이 -1이면 닫힌다
 function PickerSheet({
   slot,
   look,
@@ -159,7 +149,6 @@ function PickerSheet({
   );
 }
 function App() {
-  const isNarrow = useNarrow();
   const [sets, update] = useState(initial),
     [i, select] = useState(0),
     [tab, open] = useState(0),
@@ -202,7 +191,16 @@ function App() {
   return (
     <>
       <header>
-        <strong>FITFOLIO</strong>
+        <button
+          className="logo"
+          aria-label="FITFOLIO 홈으로"
+          onClick={() => {
+            open(0);
+            pick(-1);
+          }}
+        >
+          <strong>FITFOLIO</strong>
+        </button>
         <nav aria-label="주요 메뉴">
           {[
             { name: "홈", Icon: House, to: 0, on: tab !== 2 },
@@ -293,7 +291,7 @@ function App() {
                   <button
                     key={s}
                     id={"slot-" + s}
-                    aria-haspopup={isNarrow ? "dialog" : undefined}
+                    aria-haspopup="dialog"
                     className={slot === s ? "picked" : ""}
                     onClick={() => pick(s)}
                   >
@@ -303,23 +301,13 @@ function App() {
                   </button>
                 ))}
               </div>
-              {isNarrow && (
-                <PickerSheet
-                  slot={slot}
-                  look={look}
-                  onPick={change}
-                  onClose={() => pick(-1)}
-                />
-              )}
-              {slot >= 0 && !isNarrow ? (
-                <Options
-                  slot={slot}
-                  current={look[slot]}
-                  onPick={(n) => change(slot, n)}
-                />
-              ) : (
-                <p>교체할 품목을 선택하세요.</p>
-              )}
+              <PickerSheet
+                slot={slot}
+                look={look}
+                onPick={change}
+                onClose={() => pick(-1)}
+              />
+              <p>교체할 품목을 선택하세요.</p>
             </div>
           ) : (
             <div className="look">

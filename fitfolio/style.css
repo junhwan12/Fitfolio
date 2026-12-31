@@ -204,6 +204,10 @@ h2 {
 nav svg {
   display: none;
 }
+.logo {
+  padding: 10px 0;
+  background: none;
+}
 @media (max-width: 760px) {
   header {
     height: 65px;
@@ -287,7 +291,7 @@ nav svg {
     font-size: 12px;
   }
 }
-/* 모바일 하단 선택 창 */
+/* 품목 교체 창: 기본은 모바일 하단, 761px부터 가운데 모달 */
 :root {
   --motion-dialog: 280ms;
 }
@@ -352,6 +356,34 @@ nav svg {
 }
 html:has(.sheet[open]) {
   overflow: hidden;
+}
+@media (min-width: 761px) {
+  .sheet {
+    width: min(560px, 90%);
+    margin: auto;
+    border-radius: 28px;
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      transform var(--motion-dialog) ease-in,
+      opacity var(--motion-dialog) ease-in,
+      display var(--motion-dialog) allow-discrete,
+      overlay var(--motion-dialog) allow-discrete;
+  }
+  .sheet[open] {
+    opacity: 1;
+    transform: none;
+    transition-timing-function: ease-out;
+  }
+  @starting-style {
+    .sheet[open] {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+  .sheet > div {
+    padding: 20px 28px 28px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .sheet,
