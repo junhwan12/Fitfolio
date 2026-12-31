@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Bookmark,
@@ -8,6 +8,7 @@ import {
   Shirt,
   Check,
   ArrowLeftRight,
+  X,
 } from "lucide-react";
 const names = [
   "올리브 헌팅 재킷",
@@ -68,7 +69,95 @@ function photo(n: number) {
     />
   );
 }
+const narrow = matchMedia("(max-width: 760px)");
+function useNarrow() {
+  return useSyncExternalStore(
+    (notify) => {
+      narrow.addEventListener("change", notify);
+      return () => narrow.removeEventListener("change", notify);
+    },
+    () => narrow.matches,
+  );
+}
+type OptionsProps = {
+  slot: number;
+  current: number;
+  onPick: (n: number) => void;
+};
+function Options({ slot, current, onPick }: OptionsProps) {
+  return (
+    <div className="options">
+      {[0, 1, 2].map((k) => {
+        const n = slot * 3 + k;
+        return (
+          <button
+            key={k}
+            className={current === n ? "picked" : ""}
+            aria-current={current === n}
+            onClick={() => onPick(n)}
+          >
+            {photo(n)}
+            {names[n]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+// 모바일용 하단 선택 창. slot이 -1이면 닫힌다
+function PickerSheet({
+  slot,
+  look,
+  onPick,
+  onClose,
+}: {
+  slot: number;
+  look: number[];
+  onPick: (slot: number, n: number) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  // 닫히는 동안에도 마지막 품목을 보여준다
+  const [shown, show] = useState(Math.max(slot, 0));
+  if (slot >= 0 && slot !== shown) show(slot);
+  useEffect(() => {
+    const sheet = ref.current!;
+    if (slot >= 0 && !sheet.open) {
+      // 닫힐 때 브라우저가 이 버튼으로 포커스를 돌려준다
+      document.getElementById("slot-" + slot)?.focus({ preventScroll: true });
+      sheet.showModal();
+    } else if (slot < 0 && sheet.open) sheet.close();
+  }, [slot]);
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby="sheet-title"
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div>
+        <div className="sheet-head">
+          <h2 id="sheet-title">{labels[shown]} 교체</h2>
+          <button aria-label="닫기" onClick={onClose}>
+            <X />
+          </button>
+        </div>
+        <Options
+          slot={shown}
+          current={look[shown]}
+          onPick={(n) => onPick(shown, n)}
+        />
+      </div>
+    </dialog>
+  );
+}
 function App() {
+  const isNarrow = useNarrow();
   const [sets, update] = useState(initial),
     [i, select] = useState(0),
     [tab, open] = useState(0),
@@ -196,6 +285,8 @@ function App() {
                 {look.map((n, s) => (
                   <button
                     key={s}
+                    id={"slot-" + s}
+                    aria-haspopup={isNarrow ? "dialog" : undefined}
                     className={slot === s ? "picked" : ""}
                     onClick={() => pick(s)}
                   >
@@ -205,22 +296,20 @@ function App() {
                   </button>
                 ))}
               </div>
-              {slot >= 0 ? (
-                <div className="options">
-                  {[0, 1, 2].map((k) => {
-                    let n = slot * 3 + k;
-                    return (
-                      <button
-                        key={k}
-                        className={look[slot] === n ? "picked" : ""}
-                        onClick={() => change(slot, n)}
-                      >
-                        {photo(n)}
-                        {names[n]}
-                      </button>
-                    );
-                  })}
-                </div>
+              {isNarrow && (
+                <PickerSheet
+                  slot={slot}
+                  look={look}
+                  onPick={change}
+                  onClose={() => pick(-1)}
+                />
+              )}
+              {slot >= 0 && !isNarrow ? (
+                <Options
+                  slot={slot}
+                  current={look[slot]}
+                  onPick={(n) => change(slot, n)}
+                />
               ) : (
                 <p>교체할 품목을 선택하세요.</p>
               )}
