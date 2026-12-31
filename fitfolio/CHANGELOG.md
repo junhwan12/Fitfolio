@@ -4,6 +4,10 @@ FITFOLIO의 주요 변경 사항을 기록한다. 계획된 버전과 실제 릴
 
 ## 다음 버전 (미출시)
 
+### 추가
+
+- 개발 서버용 Containerfile과 Compose 설정. `podman-compose up -d --build`로 실행한다.
+
 ### 변경
 
 - 품목 교체 후보를 별도 창으로 표시. 모바일은 하단, PC는 가운데에 뜬다.

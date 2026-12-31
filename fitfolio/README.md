@@ -3,10 +3,21 @@
 WSL2 / Podman 개발용 화면이다. 운동 앱의 Python 환경과 무관하다. fitfolio 폴더에서 실행한다.
 
 ```sh
-podman run --rm -it -p 127.0.0.1:5173:5173 -v "$PWD:/app:Z" -v fitfolio_modules:/app/node_modules -w /app docker.io/library/node:24-bookworm-slim sh -c 'npm ci && npm run dev -- --host 0.0.0.0'
+podman-compose up -d --build   # 켜기
+podman-compose logs web        # 로그 보기
+podman-compose down            # 끄기
 ```
 
-브라우저에서 http://localhost:5173 을 연다. Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다.
+브라우저에서 http://localhost:5173 을 연다. 코드를 고치면 바로 반영된다.
+
+`package.json`의 패키지를 바꿨다면 이전 `node_modules` 볼륨을 지우고 다시 빌드한다. `-v`는 이 Compose의 볼륨을 모두 지우므로, DB가 추가된 뒤에는 그대로 쓰지 않는다.
+
+```sh
+podman-compose down -v
+podman-compose up -d --build
+```
+
+Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다.
 
 - LOOK이나 GRID에서 제품을 눌러 교체 → 저장 → 오늘 입기 → 기록 확인. 저장과 착용은 독립이다.
 - 생성한 샘플 12개와 고정 조합 5개를 사용한다. 계정 인증 없이 브라우저 하나를 로컬 테스트 사용자로 간주한다. 서버 전송은 없다.
