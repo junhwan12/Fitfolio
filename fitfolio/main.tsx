@@ -197,7 +197,15 @@ function App() {
       ) : !clothes ? (
         <p role="status">옷을 불러오는 중이에요.</p>
       ) : page === "closet" ? (
-        <Closet clothes={clothes} />
+        <Closet
+          clothes={clothes}
+          onSleeve={async (id, sleeve) => {
+            const next = await request<Clothes>("clothes/" + id, "PATCH", {
+              sleeve,
+            });
+            setClothes((all) => all!.map((x) => (x.id === id ? next : x)));
+          }}
+        />
       ) : page === "records" ? (
         <Records
           clothes={clothes}

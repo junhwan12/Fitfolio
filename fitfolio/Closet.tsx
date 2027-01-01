@@ -1,13 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { Clothes } from "./api";
+import { sleeves, type Clothes, type Sleeve } from "./api";
+import { ItemFilter } from "./ItemFilter";
 import { Photo } from "./Photo";
 
 const types = ["아우터", "상의", "하의", "신발", "잡화"];
 
 // 열릴 때만 렌더링한다. 닫히면 부모가 제거한다
-function ItemSheet({ item, onClose }: { item: Clothes; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+function ItemSheet({
+  item,
+  onSleeve,
+  onClose,
+}: {
+  item: Clothes;
+  onSleeve: (sleeve: Sleeve) => Promise<void>;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null),
+    [busy, setBusy] = useState(false),
+    [failed, fail] = useState(false);
+  async function change(sleeve: Sleeve) {
+    if (busy || sleeve === item.sleeve) return;
+    setBusy(true);
+    fail(false);
+    await onSleeve(sleeve).catch(() => fail(true));
+    setBusy(false);
+  }
   useEffect(() => {
     if (!ref.current!.open) ref.current!.showModal();
   }, []);
@@ -49,17 +67,64 @@ function ItemSheet({ item, onClose }: { item: Clothes; onClose: () => void }) {
             ))}
           </dl>
         </div>
+        {item.type === "상의" && (
+          <div className="sleeve">
+            <div className="filters" role="group" aria-label="소매">
+              소매
+              {sleeves.map((sleeve) => (
+                <button
+                  key={sleeve}
+                  className={item.sleeve === sleeve ? "blue" : "gray"}
+                  aria-pressed={item.sleeve === sleeve}
+                  disabled={busy}
+                  onClick={() => change(sleeve)}
+                >
+                  {sleeve}
+                </button>
+              ))}
+            </div>
+            {failed && (
+              <p role="alert">소매를 바꾸지 못했어요. 다시 눌러 주세요.</p>
+            )}
+          </div>
+        )}
       </div>
     </dialog>
   );
 }
 
-export function Closet({ clothes }: { clothes: Clothes[] }) {
+export function Closet({
+  clothes,
+  onSleeve,
+}: {
+  clothes: Clothes[];
+  onSleeve: (id: number, sleeve: Sleeve) => Promise<void>;
+}) {
   const [type, filter] = useState<string | null>(null),
-    [opened, open] = useState<Clothes | null>(null);
+    [openedId, open] = useState<number | null>(null);
   const of = (t: string | null) =>
     t ? clothes.filter((x) => x.type === t) : clothes;
-  const shown = of(type);
+  const opened = clothes.find((x) => x.id === openedId);
+  const list = (shown: Clothes[]) => (
+    <ul className="items">
+      {shown.map((item) => (
+        <li key={item.id}>
+          <button
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              // 닫힐 때 브라우저가 이 버튼으로 포커스를 돌려준다
+              e.currentTarget.focus({ preventScroll: true });
+              open(item.id);
+            }}
+          >
+            <Photo item={item} />
+            <b>{item.name}</b>
+            <span>{item.color}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <article className="closet">
       <h1>내 옷장</h1>
@@ -79,28 +144,23 @@ export function Closet({ clothes }: { clothes: Clothes[] }) {
               </button>
             ))}
           </div>
-          {shown.length === 0 && <p>이 종류의 옷이 없어요.</p>}
-          <ul className="items">
-            {shown.map((item) => (
-              <li key={item.id}>
-                <button
-                  aria-haspopup="dialog"
-                  onClick={(e) => {
-                    // 닫힐 때 브라우저가 이 버튼으로 포커스를 돌려준다
-                    e.currentTarget.focus({ preventScroll: true });
-                    open(item);
-                  }}
-                >
-                  <Photo item={item} />
-                  <b>{item.name}</b>
-                  <span>{item.color}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {/* 전체에서는 모든 종류의 카테고리가 섞이므로 거르지 않는다 */}
+          {type ? (
+            <ItemFilter key={type} items={of(type)}>
+              {list}
+            </ItemFilter>
+          ) : (
+            list(clothes)
+          )}
         </>
       )}
-      {opened && <ItemSheet item={opened} onClose={() => open(null)} />}
+      {opened && (
+        <ItemSheet
+          item={opened}
+          onSleeve={(sleeve) => onSleeve(opened.id, sleeve)}
+          onClose={() => open(null)}
+        />
+      )}
     </article>
   );
 }

@@ -15,6 +15,8 @@ app = FastAPI(title="FITFOLIO API")
 app.mount("/api/photos", StaticFiles(directory=PHOTO_DIR, check_dir=False))
 
 ClothesType = Literal["아우터", "상의", "하의", "신발", "잡화"]
+Sleeve = Literal["민소매", "반팔", "긴팔"]
+CLOTHES_COLUMNS = "id, type, category, fit, color, name, brand, size, price, photo, sleeve"
 
 
 class Clothes(BaseModel):
@@ -28,6 +30,11 @@ class Clothes(BaseModel):
     size: str | None
     price: int | None
     photo: str | None
+    sleeve: Sleeve | None
+
+
+class ClothesChange(BaseModel):
+    sleeve: Sleeve | None
 
 
 class Look(BaseModel):
@@ -71,14 +78,27 @@ def list_clothes(type: ClothesType | None = None) -> list[Clothes]:
     with connect() as db:
         # 값을 SQL 문장에 직접 붙이지 않고 따로 넘겨 SQL 삽입 공격을 막는다
         return db.execute(
-            """
-            SELECT id, type, category, fit, color, name, brand, size, price, photo
+            f"""
+            SELECT {CLOTHES_COLUMNS}
             FROM clothes
             WHERE %(type)s::text IS NULL OR type = %(type)s
             ORDER BY type, category, name, id
             """,
             {"type": type},
         ).fetchall()
+
+
+@app.patch("/api/clothes/{clothes_id}")
+def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
+    """옷 정보를 고친다. 지금은 소매만 고칠 수 있다."""
+    with connect() as db:
+        clothes = db.execute(
+            f"UPDATE clothes SET sleeve = %s WHERE id = %s RETURNING {CLOTHES_COLUMNS}",
+            [change.sleeve, clothes_id],
+        ).fetchone()
+    if not clothes:
+        raise HTTPException(404, "옷을 찾을 수 없어요.")
+    return clothes
 
 
 def check_look(db, look: Look):

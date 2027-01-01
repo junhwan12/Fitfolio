@@ -248,6 +248,37 @@ footer .blue {
   min-height: 44px;
   padding: 10px 14px;
 }
+/* 종류 안에서 다시 거르는 작은 단추. 휴대폰에서는 옆으로 민다 */
+.filters.sub {
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0 -5.5% 6px;
+  padding: 0 5.5%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.filters.sub + .items {
+  margin-top: 14px;
+}
+.filters.sub button {
+  flex: none;
+  padding: 10px 12px;
+  color: #636b78;
+  font-size: 13px;
+}
+.filters.sub button[aria-pressed="true"] {
+  background: #edf3ff;
+  color: #05f;
+}
+.sleeve .filters {
+  align-items: center;
+  margin: 14px 0 0;
+  color: #636b78;
+  font-size: 14px;
+}
+.sleeve button {
+  flex: 1;
+}
 .detail {
   display: grid;
   grid-template-columns: 2fr 3fr;
@@ -316,6 +347,11 @@ footer .blue {
   font-size: 11px;
 }
 @media (min-width: 761px) {
+  .filters.sub {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
   .closet .items {
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 28px 16px;
