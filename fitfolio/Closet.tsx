@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { sleeves, type Clothes, type Sleeve } from "./api";
+import { nameOf, sleeves, type Clothes, type Sleeve } from "./api";
 import { ItemFilter } from "./ItemFilter";
 import { Photo } from "./Photo";
 
@@ -12,17 +12,20 @@ function ItemSheet({
   onSleeve,
   onPhoto,
   onCutout,
+  onRename,
   onClose,
 }: {
   item: Clothes;
   onSleeve: (sleeve: Sleeve) => Promise<void>;
   onPhoto: (file: File) => Promise<void>;
   onCutout: (use: boolean) => Promise<void>;
+  onRename: (name: string) => Promise<void>;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     picker = useRef<HTMLInputElement>(null),
     [busy, setBusy] = useState(false),
+    [name, setName] = useState(nameOf(item)),
     [error, setError] = useState<string | null>(null);
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -45,6 +48,10 @@ function ItemSheet({
   }, []);
   const close = () => ref.current?.close();
   const details = [
+    // 품번은 아래에 따로 보여준다
+    ["상품명", item.name.replace(item.code ?? "", "").replace(/^[\s_]+|[\s_]+$/g, "")],
+    // 품번은 아는 옷만 보여준다
+    ...(item.code ? [["품번", item.code]] : []),
     ["브랜드", item.brand],
     ["카테고리", item.category],
     ["핏", item.fit],
@@ -64,7 +71,7 @@ function ItemSheet({
     >
       <div>
         <div className="sheet-head">
-          <h2 id="item-title">{item.name}</h2>
+          <h2 id="item-title">{nameOf(item)}</h2>
           <button aria-label="닫기" onClick={close}>
             <X />
           </button>
@@ -113,6 +120,27 @@ function ItemSheet({
             ))}
           </dl>
         </div>
+        <form
+          className="rename"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => onRename(name.trim()));
+          }}
+        >
+          <label htmlFor="short-name">이름</label>
+          <input
+            id="short-name"
+            value={name}
+            maxLength={30}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button
+            className="gray"
+            disabled={busy || !name.trim() || name.trim() === nameOf(item)}
+          >
+            바꾸기
+          </button>
+        </form>
         {item.type === "상의" && (
           <div className="sleeve">
             <div className="filters" role="group" aria-label="소매">
@@ -143,11 +171,13 @@ export function Closet({
   onSleeve,
   onPhoto,
   onCutout,
+  onRename,
 }: {
   clothes: Clothes[];
   onSleeve: (id: number, sleeve: Sleeve) => Promise<void>;
   onPhoto: (id: number, file: File) => Promise<void>;
   onCutout: (id: number, use: boolean) => Promise<void>;
+  onRename: (id: number, name: string) => Promise<void>;
 }) {
   const [type, filter] = useState<string | null>(null),
     [openedId, open] = useState<number | null>(null);
@@ -167,7 +197,7 @@ export function Closet({
             }}
           >
             <Photo item={item} />
-            <b>{item.name}</b>
+            <b>{nameOf(item)}</b>
             <span>{item.color}</span>
           </button>
         </li>
@@ -211,6 +241,7 @@ export function Closet({
           onSleeve={(sleeve) => onSleeve(opened.id, sleeve)}
           onPhoto={(file) => onPhoto(opened.id, file)}
           onCutout={(use) => onCutout(opened.id, use)}
+          onRename={(name) => onRename(opened.id, name)}
           onClose={() => open(null)}
         />
       )}

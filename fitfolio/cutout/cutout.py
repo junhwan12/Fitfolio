@@ -13,10 +13,26 @@ import numpy
 import psycopg
 from PIL import Image
 from rembg import new_session, remove
+from scipy import ndimage
 
 PHOTO_DIR = Path("/photos")
 MODEL = "u2net"
 WAIT = 3  # 새 사진을 확인하는 간격(초)
+
+
+def drop_badges(alpha):
+    """옷과 떨어져 있는 1+1 같은 배지를 지운다. 신발 두 짝은 크기가 비슷해 둘 다 남는다."""
+    parts, count = ndimage.label(alpha > 40)
+    sizes = ndimage.sum_labels(parts > 0, parts, range(count + 1)) / (parts > 0).sum()
+    # 아주 작은 점은 옷의 흐린 부분일 수 있어 그대로 둔다
+    badge = ((sizes > 0.005) & (sizes < 0.15))[parts]
+    edge = ndimage.binary_dilation(badge, iterations=5) & (parts == 0)
+    return numpy.where(badge | edge, 0, alpha).astype("uint8")
+
+
+def find_box(alpha):
+    rows, columns = numpy.where(alpha > 40)
+    return int(columns.min()), int(rows.min()), int(columns.max()) + 1, int(rows.max()) + 1
 
 
 def cut(photo, session):
@@ -26,17 +42,19 @@ def cut(photo, session):
     image.thumbnail((1200, 1200))
     result = remove(image, session=session)
     alpha = numpy.asarray(result.getchannel("A"))
-    rows, columns = numpy.where(alpha > 40)
-    if not rows.size:
+    solid = (alpha > 40).sum()
+    if not solid:
         return None
-    left, top, right, bottom = columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
-    filled = rows.size / ((right - left) * (bottom - top))
+    left, top, right, bottom = find_box(alpha)
+    filled = solid / ((right - left) * (bottom - top))
     visible = alpha > 10
     faded = (visible & (alpha < 200)).sum() / visible.sum()
     # 내 옷 사진 117장에서 정한 기준. 흰 옷은 흐려지거나 일부가 통째로 사라지기 쉽다
     if filled < 0.33 or faded > 0.3:
         return None
-    return result.crop((int(left), int(top), int(right), int(bottom)))
+    alpha = drop_badges(alpha)
+    result.putalpha(Image.fromarray(alpha))
+    return result.crop(find_box(alpha))
 
 
 def connect():

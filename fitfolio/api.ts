@@ -6,7 +6,12 @@ export type Clothes = {
   category: string;
   fit: string | null;
   color: string;
+  /** 상품의 원래 이름 */
   name: string;
+  /** 화면에 보이는 짧은 이름. 없으면 name을 쓴다 */
+  short_name: string | null;
+  /** 품번 */
+  code: string | null;
   brand: string | null;
   size: string | null;
   price: number | null;
@@ -16,6 +21,7 @@ export type Clothes = {
   cutout: string | null;
   use_cutout: boolean;
 };
+export const nameOf = (item: Clothes) => item.short_name ?? item.name;
 // 각 자리의 clothes.id. 아직 고르지 않은 자리는 null이다
 export type Look = Record<(typeof slots)[number]["key"], number | null>;
 export type Outfit = Look & { id: number };

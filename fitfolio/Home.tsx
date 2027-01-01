@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check, Plus, X } from "lucide-react";
-import { isComplete, slots, type Clothes, type Look } from "./api";
+import { isComplete, nameOf, slots, type Clothes, type Look } from "./api";
 import { ItemFilter } from "./ItemFilter";
 import { Photo } from "./Photo";
 
@@ -72,7 +72,7 @@ function PickerSheet({
                       onClick={() => onPick(shown, item.id)}
                     >
                       <Photo item={item} />
-                      <b>{item.name}</b>
+                      <b>{nameOf(item)}</b>
                       <span>{item.color}</span>
                     </button>
                   </li>
@@ -130,11 +130,25 @@ export function Home({
           })}
         </time>
         <h1>오늘의 코디</h1>
-        <p aria-live="polite">
-          {ready
-            ? items.flatMap((x) => (x ? [x.name] : [])).join(" · ")
-            : "상의, 하의, 신발을 고르면 입거나 저장할 수 있어요."}
-        </p>
+        <div aria-live="polite">
+          {ready ? (
+            <ul className="names">
+              {slots.map(({ key, name }, s) => {
+                const item = items[s];
+                return (
+                  item && (
+                    <li key={key}>
+                      <span>{name}</span>
+                      {nameOf(item)}
+                    </li>
+                  )
+                );
+              })}
+            </ul>
+          ) : (
+            <p>상의, 하의, 신발을 고르면 입거나 저장할 수 있어요.</p>
+          )}
+        </div>
       </section>
       <div className="look">
         {slots.map(({ key, name }, s) => {
@@ -147,7 +161,7 @@ export function Home({
               id={"slot-" + s}
               className={key.replace("_id", "") + (item ? "" : " empty")}
               aria-haspopup="dialog"
-              aria-label={item ? `${name} ${item.name} 바꾸기` : `${name} 고르기`}
+              aria-label={item ? `${name} ${nameOf(item)} 바꾸기` : `${name} 고르기`}
               onClick={() => pick(s)}
             >
               {item ? (

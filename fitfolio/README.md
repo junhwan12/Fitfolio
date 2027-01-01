@@ -17,7 +17,7 @@ podman-compose logs web        # 로그 보기
 podman-compose down            # 끄기
 ```
 
-브라우저에서 http://localhost:5173 을 연다. 개발할 때 API만 시험하려면 http://localhost:8000/docs 를 쓴다. 코드를 고치면 바로 반영된다. `api/requirements.txt`를 바꾸면 다시 빌드한다.
+브라우저에서 http://localhost:5173 을 연다. 개발할 때 API만 시험하려면 http://localhost:8000/docs 를 쓴다. 화면과 API 코드는 고치면 바로 반영된다. `api/requirements.txt`나 `cutout` 폴더를 바꾸면 `podman-compose down`으로 끈 뒤 `podman-compose up -d --build`로 켠다. 끄지 않으면 이미지만 새로 만들고 기존 컨테이너를 그대로 쓴다.
 
 `package.json`의 패키지를 바꿨다면 `node_modules` 볼륨만 지우고 다시 빌드한다.
 
@@ -42,6 +42,7 @@ podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_S
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/004_add_sleeve.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/005_add_inner.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/006_add_cutout.sql
+podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/007_add_short_name.sql
 python3 api/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
 podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
 ```
@@ -64,7 +65,7 @@ podman-compose logs cutout   # 처리 기록 보기
 
 Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다. 이 파일만 열면 API가 없어 옷이 보이지 않는다.
 
-- 옷장: DB의 보유 의류를 종류별로 보고, 누르면 상세 정보를 보고 사진이나 소매를 바꾼다. 사진을 바꿔도 이전 파일은 `photos` 볼륨에 남는다. 브라우저의 /api 요청은 Vite가 API로 전달한다.
+- 옷장: DB의 보유 의류를 종류별로 보고, 누르면 상품명, 품번 같은 상세 정보를 보고 사진, 소매, 이름을 바꾼다. 사진을 바꿔도 이전 파일은 `photos` 볼륨에 남는다. 브라우저의 /api 요청은 Vite가 API로 전달한다.
 - 홈: 자리를 눌러 옷을 고르고 저장하거나 오늘 입기로 기록한다. 저장과 착용은 독립이다.
 - 기록: 착용 기록과 저장한 코디를 본다. 누르면 홈에서 열고, 저장한 코디는 옷을 바꿔 수정할 수 있다.
 - 코디와 착용 기록은 DB에 저장한다. 로그인이 없어 한 사람만 쓰는 것을 가정한다.

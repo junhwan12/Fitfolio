@@ -227,6 +227,11 @@ function App() {
               await request<Clothes>("clothes/" + id, "PATCH", { use_cutout }),
             )
           }
+          onRename={async (id, short_name) =>
+            replace(
+              await request<Clothes>("clothes/" + id, "PATCH", { short_name }),
+            )
+          }
           onPhoto={async (id, file) => {
             const next = await request<Clothes>(
               "clothes/" + id + "/photo",
