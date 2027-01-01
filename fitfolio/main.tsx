@@ -52,6 +52,9 @@ function App() {
     [look, setLook] = useState(emptyLook),
     // 불러온 저장 코디의 번호. 옷을 바꾼 뒤 그 코디를 수정할 때 쓴다
     [source, setSource] = useState<number | null>(null),
+    // 아직 보여주지 않은 추천과, 마지막으로 보여준 추천
+    [tips, setTips] = useState<Look[]>([]),
+    [tip, setTip] = useState<Look | null>(null),
     [today, setToday] = useState(day),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
@@ -92,6 +95,9 @@ function App() {
       window.removeEventListener("focus", refresh);
     };
   }, []);
+
+  // 날짜, 옷, 착용 기록이 바뀌면 추천도 달라진다
+  useEffect(() => setTips([]), [today, clothes, wears]);
 
   function change(next: Look) {
     setLook(next);
@@ -156,6 +162,16 @@ function App() {
       setWears([next, ...others]);
     });
   }
+  const suggest = () =>
+    run(async () => {
+      const all = tips.length ? tips : await request<Look[]>("recommendations");
+      const [next, ...rest] = all.filter((x) => !sameLook(x, look));
+      if (!next) throw new Error("추천할 수 있는 다른 코디가 없어요.");
+      change(next);
+      setTip(next);
+      setTips(rest);
+      setSource(null);
+    });
   const save = () =>
     run(async () => {
       const next = await request<Outfit>("outfits", "POST", look);
@@ -275,7 +291,9 @@ function App() {
           worn={!!wornToday && sameLook(wornToday, look)}
           saved={!!saved}
           editing={!saved && outfits.some((x) => x.id === source)}
+          suggested={!!tip && sameLook(tip, look)}
           busy={busy}
+          onSuggest={suggest}
           onPick={(slot, id) =>
             change(wearItem(look, slots[slot].key, id, clothes))
           }

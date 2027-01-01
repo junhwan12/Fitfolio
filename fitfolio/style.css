@@ -385,13 +385,14 @@ footer .blue {
 .choice button {
   flex: 1;
 }
-.closet-head {
+/* 화면 제목과 오른쪽 단추 */
+.title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.closet-head button {
+.title-row button {
   flex: none;
   min-height: 44px;
   padding: 10px 14px;

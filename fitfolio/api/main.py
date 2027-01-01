@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, StringConstraints
 
+from recommend import recommend
 from weather import Weather, get_weather
 
 PHOTO_DIR = Path("/photos")
@@ -235,6 +236,19 @@ def weather() -> Weather:
         return get_weather()
     except (OSError, ValueError, KeyError):
         raise HTTPException(503, "날씨를 불러오지 못했어요.")
+
+
+@app.get("/api/recommendations")
+def list_recommendations() -> list[Look]:
+    """날씨에 맞는 코디. 먼저 볼 것부터 돌려준다. 정리한 옷은 빼고 최근 입은 옷은 뒤로 미룬다."""
+    forecast = weather()
+    with connect() as db:
+        clothes = db.execute(f"SELECT {CLOTHES_COLUMNS} FROM clothes ORDER BY id").fetchall()
+        worn = db.execute(
+            "SELECT clothes_id, max(worn_on) AS worn_on FROM wear_items GROUP BY clothes_id"
+        ).fetchall()
+    last = {row["clothes_id"]: row["worn_on"] for row in worn}
+    return [Look(**look) for look in recommend(clothes, last, forecast)]
 
 
 @app.get("/api/outfits")

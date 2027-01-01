@@ -38,6 +38,8 @@ export type Weather = {
   /** 나갈 때(7~9시)와 돌아올 때(19~22시)의 기온 */
   leave: number;
   back: number;
+  /** 낮 최고 기온 */
+  high: number;
   advice: string;
   rain: number;
   rain_type: "비" | "눈" | null;

@@ -250,12 +250,21 @@ def test_weather_changes_to_tomorrow_at_23(clock):
     assert weather.get_weather().date == DAY + timedelta(days=1)
 
 
+def test_recommendations(ids, clock):
+    weather.saved.update(hourly=forecast(5), at=time.monotonic())
+    looks = api.get("/api/recommendations").json()
+    assert {x["bottom_id"] for x in looks} == {ids["pants"]}
+    # 추천한 코디는 그대로 저장할 수 있다
+    assert api.post("/api/outfits", json=looks[0]).status_code == 200
+
+
 def test_weather_service_down(clock, monkeypatch):
     def down(*args, **kwargs):
         raise TimeoutError
 
     monkeypatch.setattr(weather, "urlopen", down)
     assert api.get("/api/weather").status_code == 503
+    assert api.get("/api/recommendations").status_code == 503
 
     body = json.dumps({"hourly": forecast(5)}).encode()
     monkeypatch.setattr(weather, "urlopen", lambda *args, **kwargs: io.BytesIO(body))
