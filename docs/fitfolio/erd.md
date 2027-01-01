@@ -1,11 +1,12 @@
 # FITFOLIO ERD
 
-지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/008_add_retired_on.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
+지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/009_wear_items.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
 
 ```mermaid
 erDiagram
-  clothes ||--o{ outfits : "자리마다 한 벌"
-  clothes ||--o{ wears : "자리마다 한 벌"
+  outfits ||--o{ outfit_items : "코디를 이루는 옷"
+  clothes ||--o{ outfit_items : "저장한 코디에 쓰임"
+  clothes ||--o{ wear_items : "입은 기록"
 
   clothes {
     integer id PK
@@ -28,20 +29,17 @@ erDiagram
   }
   outfits {
     integer id PK
-    integer outer_id FK "비울 수 있음"
-    integer inner_id FK "비울 수 있음"
-    integer top_id FK
-    integer bottom_id FK
-    integer shoes_id FK
     timestamptz created_at
   }
-  wears {
-    date worn_on PK "하루 한 건"
-    integer outer_id FK "비울 수 있음"
-    integer inner_id FK "비울 수 있음"
-    integer top_id FK
-    integer bottom_id FK
-    integer shoes_id FK
+  outfit_items {
+    integer outfit_id PK, FK
+    text slot PK "outer, inner, top, bottom, shoes"
+    integer clothes_id FK
+  }
+  wear_items {
+    date worn_on PK "입은 날"
+    text slot PK "outer, inner, top, bottom, shoes"
+    integer clothes_id FK
   }
 ```
 
@@ -50,25 +48,30 @@ erDiagram
 | 테이블 | 한 줄의 뜻 | 기본 키 |
 |---|---|---|
 | clothes | 가진 옷 한 벌. 색상만 달라도 각각 한 줄 | id |
-| outfits | 저장한 코디 하나. 같은 조합은 한 번만 저장 | id |
-| wears | 하루에 입은 옷 | worn_on |
+| outfits | 저장한 코디 하나 | id |
+| outfit_items | 저장한 코디에 들어간 옷 한 벌 | outfit_id + slot |
+| wear_items | 어느 날 입은 옷 한 벌 | worn_on + slot |
 
 ## 비울 수 없는 열
 
 | 테이블 | 열 |
 |---|---|
 | clothes | id, type, category, name, color, use_cutout, created_at |
-| outfits | id, top_id, bottom_id, shoes_id, created_at |
-| wears | worn_on, top_id, bottom_id, shoes_id |
+| outfits | id, created_at |
+| outfit_items | 모두 |
+| wear_items | 모두 |
 
 나머지는 모르거나 해당하지 않으면 비워 둔다.
 
 ## 관계
 
-- `outfits`와 `wears`의 `_id` 열은 모두 `clothes.id`를 가리키는 외래 키다. 코디나 착용 기록에 쓰인 옷은 지울 수 없다.
+- `slot`은 입은 자리다. `inner`는 아우터 안에 겹친 아우터나, 상의 위에 걸친 상의다.
+- 기본 키가 두 열이라 한 코디나 하루에 같은 자리는 한 번만 쓸 수 있다. 같은 옷을 두 자리에 넣는 것은 `UNIQUE`가 막는다.
+- `clothes_id`는 `clothes.id`를 가리키는 외래 키다. 코디나 착용 기록에 쓰인 옷은 지울 수 없다.
 - 입지 않는 옷은 지우지 않고 `retired_on`에 날짜를 적는다. 그래서 과거 기록이 그대로 남는다.
-- `outfits`와 `wears`는 서로 연결하지 않는다. 저장한 코디를 고치거나 지워도 착용 기록은 바뀌지 않는다.
-- 상의 자리에 상의를 넣었는지 같은 종류 확인은 DB가 아니라 API가 한다.
+- 코디를 지우면 `outfit_items`의 줄도 함께 지워진다(`ON DELETE CASCADE`).
+- 저장한 코디와 착용 기록은 서로 연결하지 않는다. 저장한 코디를 고치거나 지워도 착용 기록은 바뀌지 않는다.
+- 상의 자리에 상의를 넣었는지, 상의와 하의와 신발이 모두 있는지, 같은 조합을 이미 저장했는지는 DB가 아니라 API가 확인한다.
 
 ## 직접 확인하기
 

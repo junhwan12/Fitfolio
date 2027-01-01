@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check, Plus, X } from "lucide-react";
-import { isComplete, nameOf, slots, type Clothes, type Look } from "./api";
+import { fits, isComplete, nameOf, slots, type Clothes, type Look } from "./api";
 import { ItemFilter } from "./ItemFilter";
 import { Photo } from "./Photo";
 import { WeatherLine } from "./WeatherLine";
@@ -31,13 +31,13 @@ function PickerSheet({
       sheet.showModal();
     } else if (slot < 0 && sheet.open) sheet.close();
   }, [slot]);
-  const { key, type, name } = slots[shown];
-  // 바깥에 입은 아우터는 안쪽 자리에서 고를 수 없다
+  const { key, name, optional } = slots[shown];
+  // 이미 입은 아우터와 상의는 겹쳐 입을 수 없다
   const items = clothes.filter(
     (x) =>
-      x.type === type &&
+      fits(slots[shown], x) &&
       !x.retired_on &&
-      !(key === "inner_id" && x.id === look.outer_id),
+      !(key === "inner_id" && (x.id === look.outer_id || x.id === look.top_id)),
   );
   return (
     <dialog
@@ -58,12 +58,12 @@ function PickerSheet({
             <X />
           </button>
         </div>
-        {type === "아우터" && look[key] !== null && (
+        {optional && look[key] !== null && (
           <button className="gray none" onClick={() => onPick(shown, null)}>
-            {look.inner_id === null ? "아우터 없이 입기" : "이 아우터 빼기"}
+            {name} 빼기
           </button>
         )}
-        {items.length === 0 && <p>등록한 {type}가 없어요.</p>}
+        {items.length === 0 && <p>고를 수 있는 옷이 없어요.</p>}
         {items.length > 0 && (
           <ItemFilter key={key} items={items}>
             {(matched) => (
@@ -167,8 +167,6 @@ export function Home({
       <div className="look">
         {slots.map(({ key, name }, s) => {
           const item = items[s];
-          // 아우터를 고른 뒤에만 한 벌 더 입을 수 있다
-          if (key === "inner_id" && look.outer_id === null) return null;
           return (
             <button
               key={key}
