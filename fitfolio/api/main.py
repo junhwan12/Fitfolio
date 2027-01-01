@@ -1,9 +1,10 @@
 import os
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel
@@ -27,6 +28,26 @@ class Clothes(BaseModel):
     size: str | None
     price: int | None
     photo: str | None
+
+
+class Look(BaseModel):
+    """옷 네 자리의 clothes.id. 더운 날에는 아우터를 비울 수 있다."""
+
+    outer_id: int | None = None
+    top_id: int
+    bottom_id: int
+    shoes_id: int
+
+
+class Outfit(Look):
+    id: int
+
+
+class Wear(Look):
+    worn_on: date
+
+
+SLOTS = {"outer_id": "아우터", "top_id": "상의", "bottom_id": "하의", "shoes_id": "신발"}
 
 
 def connect():
@@ -58,3 +79,104 @@ def list_clothes(type: ClothesType | None = None) -> list[Clothes]:
             """,
             {"type": type},
         ).fetchall()
+
+
+def check_look(db, look: Look):
+    """각 자리에 맞는 종류의 옷인지 확인한다. 외래 키는 옷이 있는지만 확인한다."""
+    values = look.model_dump(include=set(SLOTS))
+    rows = db.execute(
+        "SELECT id, type FROM clothes WHERE id = ANY(%s)",
+        [[value for value in values.values() if value is not None]],
+    ).fetchall()
+    types = {row["id"]: row["type"] for row in rows}
+    for slot, value in values.items():
+        if value is not None and types.get(value) != SLOTS[slot]:
+            raise HTTPException(422, f"{SLOTS[slot]} 자리에 맞는 옷이 아니에요.")
+    return values
+
+
+@app.get("/api/outfits")
+def list_outfits() -> list[Outfit]:
+    """저장한 코디. 최근에 저장한 것부터 돌려준다."""
+    with connect() as db:
+        return db.execute(
+            "SELECT id, outer_id, top_id, bottom_id, shoes_id FROM outfits ORDER BY id DESC"
+        ).fetchall()
+
+
+@app.post("/api/outfits")
+def save_outfit(look: Look) -> Outfit:
+    """코디를 저장한다. 이미 저장한 조합이면 기존 코디를 돌려준다."""
+    with connect() as db:
+        return db.execute(
+            """
+            INSERT INTO outfits (outer_id, top_id, bottom_id, shoes_id)
+            VALUES (%(outer_id)s, %(top_id)s, %(bottom_id)s, %(shoes_id)s)
+            ON CONFLICT (outer_id, top_id, bottom_id, shoes_id)
+            DO UPDATE SET top_id = excluded.top_id
+            RETURNING id, outer_id, top_id, bottom_id, shoes_id
+            """,
+            check_look(db, look),
+        ).fetchone()
+
+
+@app.put("/api/outfits/{outfit_id}")
+def change_outfit(outfit_id: int, look: Look) -> Outfit:
+    """저장한 코디의 옷을 바꾼다. 착용 기록은 바뀌지 않는다."""
+    with connect() as db:
+        try:
+            outfit = db.execute(
+                """
+                UPDATE outfits SET outer_id = %(outer_id)s, top_id = %(top_id)s,
+                    bottom_id = %(bottom_id)s, shoes_id = %(shoes_id)s
+                WHERE id = %(id)s
+                RETURNING id, outer_id, top_id, bottom_id, shoes_id
+                """,
+                check_look(db, look) | {"id": outfit_id},
+            ).fetchone()
+        except psycopg.errors.UniqueViolation:
+            raise HTTPException(409, "이미 저장한 코디예요.")
+        if not outfit:
+            raise HTTPException(404, "저장한 코디를 찾을 수 없어요.")
+        return outfit
+
+
+@app.delete("/api/outfits/{outfit_id}", status_code=204)
+def delete_outfit(outfit_id: int) -> None:
+    with connect() as db:
+        db.execute("DELETE FROM outfits WHERE id = %s", [outfit_id])
+
+
+@app.get("/api/wears")
+def list_wears() -> list[Wear]:
+    """착용 기록. 최근 날짜부터 돌려준다."""
+    with connect() as db:
+        return db.execute(
+            """
+            SELECT worn_on, outer_id, top_id, bottom_id, shoes_id
+            FROM wears ORDER BY worn_on DESC
+            """
+        ).fetchall()
+
+
+@app.put("/api/wears/{worn_on}")
+def wear(worn_on: date, look: Look) -> Wear:
+    """그날 입은 옷을 기록한다. 하루에 하나이며 다시 기록하면 바뀐다."""
+    with connect() as db:
+        return db.execute(
+            """
+            INSERT INTO wears (worn_on, outer_id, top_id, bottom_id, shoes_id)
+            VALUES (%(worn_on)s, %(outer_id)s, %(top_id)s, %(bottom_id)s, %(shoes_id)s)
+            ON CONFLICT (worn_on) DO UPDATE SET
+                outer_id = excluded.outer_id, top_id = excluded.top_id,
+                bottom_id = excluded.bottom_id, shoes_id = excluded.shoes_id
+            RETURNING worn_on, outer_id, top_id, bottom_id, shoes_id
+            """,
+            check_look(db, look) | {"worn_on": worn_on},
+        ).fetchone()
+
+
+@app.delete("/api/wears/{worn_on}", status_code=204)
+def cancel_wear(worn_on: date) -> None:
+    with connect() as db:
+        db.execute("DELETE FROM wears WHERE worn_on = %s", [worn_on])
