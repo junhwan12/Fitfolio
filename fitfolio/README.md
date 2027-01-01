@@ -31,6 +31,16 @@ podman-compose up -d --build
 
 DB에는 `podman exec -it fitfolio_db_1 psql -U fitfolio`로 접속한다. 노트북 밖은 물론 노트북에도 포트를 열지 않았다. `.env`의 비밀번호는 빈 볼륨으로 처음 켤 때만 적용되므로, 나중에 `.env`만 고쳐서는 바뀌지 않는다.
 
+### 보유한 옷 가져오기
+
+새 DB에는 테이블을 먼저 만든다. 시트의 `보유` 탭을 CSV로 받아 저장소 밖에 두고, 정리한 뒤 넣는다. 한 번 더 실행하면 옷이 중복되므로 빈 테이블에만 넣는다.
+
+```sh
+podman exec -i fitfolio_db_1 psql -U fitfolio < db/001_clothes.sql
+python3 db/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
+podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
+```
+
 Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다.
 
 - LOOK이나 GRID에서 제품을 눌러 교체 → 저장 → 오늘 입기 → 기록 확인. 저장과 착용은 독립이다.
