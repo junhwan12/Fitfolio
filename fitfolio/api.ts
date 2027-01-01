@@ -40,12 +40,15 @@ export type Weather = {
 };
 
 export const slots = [
-  { key: "outer_id", type: "아우터", name: "아우터" },
-  { key: "inner_id", type: "아우터", name: "안쪽 아우터" },
-  { key: "top_id", type: "상의", name: "상의" },
-  { key: "bottom_id", type: "하의", name: "하의" },
-  { key: "shoes_id", type: "신발", name: "신발" },
+  { key: "outer_id", types: ["아우터"], name: "아우터", optional: true },
+  // 아우터 안에 겹친 아우터나, 상의 위에 걸친 상의
+  { key: "inner_id", types: ["상의", "아우터"], name: "겹친 옷", optional: true },
+  { key: "top_id", types: ["상의"], name: "상의", optional: false },
+  { key: "bottom_id", types: ["하의"], name: "하의", optional: false },
+  { key: "shoes_id", types: ["신발"], name: "신발", optional: false },
 ] as const;
+export const fits = (slot: (typeof slots)[number], item: Clothes) =>
+  (slot.types as readonly string[]).includes(item.type);
 
 export const emptyLook: Look = {
   outer_id: null,
@@ -56,18 +59,23 @@ export const emptyLook: Look = {
 };
 export const sameLook = (a: Look, b: Look) =>
   slots.every(({ key }) => a[key] === b[key]);
-// 아우터는 없어도 된다
 export const isComplete = (look: Look) =>
-  slots.every(({ key, type }) => type === "아우터" || look[key] !== null);
+  slots.every(({ key, optional }) => optional || look[key] !== null);
 
-// 한 자리의 옷을 바꾼다. 안쪽 아우터만 남거나 같은 옷을 두 번 입지 않게 한다
-export function wearItem(look: Look, key: keyof Look, id: number | null): Look {
+// 한 자리의 옷을 바꾼다. 같은 옷을 두 번 입거나 겹친 아우터만 남지 않게 한다
+export function wearItem(
+  look: Look,
+  key: keyof Look,
+  id: number | null,
+  clothes: Clothes[],
+): Look {
   const next = { ...look, [key]: id };
-  // 안쪽에 입은 옷을 바깥 자리로 고르면 서로 바꾼다
-  if (key === "outer_id" && id !== null && id === look.inner_id)
-    next.inner_id = look.outer_id;
-  if (next.outer_id === null)
-    return { ...next, outer_id: next.inner_id, inner_id: null };
+  // 겹친 옷을 아우터나 상의 자리로 고르면 서로 바꾼다
+  if (key !== "inner_id" && id !== null && id === look.inner_id)
+    next.inner_id = look[key];
+  const inner = clothes.find((x) => x.id === next.inner_id);
+  if (next.outer_id === null && inner?.type === "아우터")
+    return { ...next, outer_id: inner.id, inner_id: null };
   return next;
 }
 

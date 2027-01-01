@@ -202,7 +202,7 @@ footer button {
 footer .blue {
   flex: 2;
 }
-/* 왼쪽에 아우터와 하의, 오른쪽에 안쪽 아우터, 상의, 신발을 엇갈려 펼친다 */
+/* 왼쪽에 아우터와 하의, 오른쪽에 겹친 옷, 상의, 신발을 엇갈려 펼친다 */
 .look {
   grid-area: 1/2/3/3;
   display: grid;

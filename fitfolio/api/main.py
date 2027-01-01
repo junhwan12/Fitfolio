@@ -8,6 +8,7 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, StringConstraints
 
 from weather import Weather, get_weather
@@ -56,7 +57,7 @@ class ClothesChange(BaseModel):
 
 
 class Look(BaseModel):
-    """각 자리의 clothes.id. 아우터는 비울 수 있고, 한 벌 더 입으면 inner_id에 넣는다."""
+    """각 자리의 clothes.id. outer_id는 아우터, inner_id는 그 안에 겹친 아우터나 상의다."""
 
     outer_id: int | None = None
     inner_id: int | None = None
@@ -73,13 +74,16 @@ class Wear(Look):
     worn_on: date
 
 
+# 자리마다 입을 수 있는 종류. DB의 slot 값과 같고, 화면과는 outer_id처럼 주고받는다
 SLOTS = {
-    "outer_id": "아우터",
-    "inner_id": "아우터",
-    "top_id": "상의",
-    "bottom_id": "하의",
-    "shoes_id": "신발",
+    "outer": ("아우터",),
+    "inner": ("상의", "아우터"),
+    "top": ("상의",),
+    "bottom": ("하의",),
+    "shoes": ("신발",),
 }
+# 옷마다 한 줄인 기록을 {"top_id": 35, ...} 하나로 모은다
+LOOK = "jsonb_object_agg(slot || '_id', clothes_id) AS look"
 
 
 def connect():
@@ -180,20 +184,45 @@ def change_photo(clothes_id: int, photo: Annotated[bytes, Depends(read_photo)]) 
         ).fetchone()
 
 
-def check_look(db, look: Look):
-    """각 자리에 맞는 종류의 옷인지 확인한다. 외래 키는 옷이 있는지만 확인한다."""
-    if look.inner_id is not None and look.outer_id in (None, look.inner_id):
-        raise HTTPException(422, "안쪽 아우터는 다른 아우터와 함께 입어야 해요.")
-    values = look.model_dump(include=set(SLOTS))
+def check_look(db, look: Look) -> dict[str, int]:
+    """각 자리에 맞는 옷인지 확인하고 {자리: clothes.id}로 돌려준다. 비운 자리는 뺀다."""
+    items = {
+        slot: value for slot in SLOTS if (value := getattr(look, f"{slot}_id")) is not None
+    }
+    if len(set(items.values())) < len(items):
+        raise HTTPException(422, "같은 옷을 두 자리에 입을 수 없어요.")
     rows = db.execute(
-        "SELECT id, type FROM clothes WHERE id = ANY(%s)",
-        [[value for value in values.values() if value is not None]],
+        "SELECT id, type FROM clothes WHERE id = ANY(%s)", [list(items.values())]
     ).fetchall()
     types = {row["id"]: row["type"] for row in rows}
-    for slot, value in values.items():
-        if value is not None and types.get(value) != SLOTS[slot]:
-            raise HTTPException(422, f"{SLOTS[slot]} 자리에 맞는 옷이 아니에요.")
-    return values
+    for slot, value in items.items():
+        if types.get(value) not in SLOTS[slot]:
+            raise HTTPException(422, f"{'나 '.join(SLOTS[slot])} 자리에 맞는 옷이 아니에요.")
+    if "outer" not in items and types.get(items.get("inner")) == "아우터":
+        raise HTTPException(422, "아우터가 한 벌이면 아우터 자리에 입어야 해요.")
+    return items
+
+
+def put_items(db, table: str, key: str, value, items: dict[str, int]):
+    """한 코디나 하루의 옷을 통째로 바꾼다. table과 key는 코드에서만 정한다."""
+    db.execute(f"DELETE FROM {table} WHERE {key} = %s", [value])
+    db.cursor().executemany(
+        f"INSERT INTO {table} ({key}, slot, clothes_id) VALUES (%s, %s, %s)",
+        [(value, slot, clothes_id) for slot, clothes_id in items.items()],
+    )
+
+
+def find_outfit(db, items: dict[str, int]) -> int | None:
+    """옷이 모두 같은 코디의 번호. 동시에 저장해도 겹치지 않게 끝날 때까지 표를 잠근다."""
+    db.execute("LOCK TABLE outfits IN SHARE ROW EXCLUSIVE MODE")
+    row = db.execute(
+        """
+        SELECT outfit_id FROM outfit_items
+        GROUP BY outfit_id HAVING jsonb_object_agg(slot, clothes_id) = %s
+        """,
+        [Jsonb(items)],
+    ).fetchone()
+    return row and row["outfit_id"]
 
 
 @app.get("/api/weather")
@@ -209,46 +238,40 @@ def weather() -> Weather:
 def list_outfits() -> list[Outfit]:
     """저장한 코디. 최근에 저장한 것부터 돌려준다."""
     with connect() as db:
-        return db.execute(
-            "SELECT id, outer_id, inner_id, top_id, bottom_id, shoes_id FROM outfits ORDER BY id DESC"
+        rows = db.execute(
+            f"""
+            SELECT outfit_id, {LOOK} FROM outfit_items
+            GROUP BY outfit_id ORDER BY outfit_id DESC
+            """
         ).fetchall()
+    return [Outfit(id=row["outfit_id"], **row["look"]) for row in rows]
 
 
 @app.post("/api/outfits")
 def save_outfit(look: Look) -> Outfit:
     """코디를 저장한다. 이미 저장한 조합이면 기존 코디를 돌려준다."""
     with connect() as db:
-        return db.execute(
-            """
-            INSERT INTO outfits (outer_id, inner_id, top_id, bottom_id, shoes_id)
-            VALUES (%(outer_id)s, %(inner_id)s, %(top_id)s, %(bottom_id)s, %(shoes_id)s)
-            ON CONFLICT (outer_id, inner_id, top_id, bottom_id, shoes_id)
-            DO UPDATE SET top_id = excluded.top_id
-            RETURNING id, outer_id, inner_id, top_id, bottom_id, shoes_id
-            """,
-            check_look(db, look),
-        ).fetchone()
+        items = check_look(db, look)
+        outfit_id = find_outfit(db, items)
+        if outfit_id is None:
+            outfit_id = db.execute(
+                "INSERT INTO outfits DEFAULT VALUES RETURNING id"
+            ).fetchone()["id"]
+            put_items(db, "outfit_items", "outfit_id", outfit_id, items)
+    return Outfit(id=outfit_id, **look.model_dump())
 
 
 @app.put("/api/outfits/{outfit_id}")
 def change_outfit(outfit_id: int, look: Look) -> Outfit:
     """저장한 코디의 옷을 바꾼다. 착용 기록은 바뀌지 않는다."""
     with connect() as db:
-        try:
-            outfit = db.execute(
-                """
-                UPDATE outfits SET outer_id = %(outer_id)s, inner_id = %(inner_id)s,
-                    top_id = %(top_id)s, bottom_id = %(bottom_id)s, shoes_id = %(shoes_id)s
-                WHERE id = %(id)s
-                RETURNING id, outer_id, inner_id, top_id, bottom_id, shoes_id
-                """,
-                check_look(db, look) | {"id": outfit_id},
-            ).fetchone()
-        except psycopg.errors.UniqueViolation:
+        items = check_look(db, look)
+        if find_outfit(db, items) not in (None, outfit_id):
             raise HTTPException(409, "이미 저장한 코디예요.")
-        if not outfit:
+        if not db.execute("SELECT 1 FROM outfits WHERE id = %s", [outfit_id]).fetchone():
             raise HTTPException(404, "저장한 코디를 찾을 수 없어요.")
-        return outfit
+        put_items(db, "outfit_items", "outfit_id", outfit_id, items)
+    return Outfit(id=outfit_id, **look.model_dump())
 
 
 @app.delete("/api/outfits/{outfit_id}", status_code=204)
@@ -261,33 +284,23 @@ def delete_outfit(outfit_id: int) -> None:
 def list_wears() -> list[Wear]:
     """착용 기록. 최근 날짜부터 돌려준다."""
     with connect() as db:
-        return db.execute(
-            """
-            SELECT worn_on, outer_id, inner_id, top_id, bottom_id, shoes_id
-            FROM wears ORDER BY worn_on DESC
-            """
+        rows = db.execute(
+            f"SELECT worn_on, {LOOK} FROM wear_items GROUP BY worn_on ORDER BY worn_on DESC"
         ).fetchall()
+    return [Wear(worn_on=row["worn_on"], **row["look"]) for row in rows]
 
 
 @app.put("/api/wears/{worn_on}")
 def wear(worn_on: date, look: Look) -> Wear:
     """그날 입은 옷을 기록한다. 하루에 하나이며 다시 기록하면 바뀐다."""
     with connect() as db:
-        return db.execute(
-            """
-            INSERT INTO wears (worn_on, outer_id, inner_id, top_id, bottom_id, shoes_id)
-            VALUES (%(worn_on)s, %(outer_id)s, %(inner_id)s,
-                %(top_id)s, %(bottom_id)s, %(shoes_id)s)
-            ON CONFLICT (worn_on) DO UPDATE SET
-                outer_id = excluded.outer_id, inner_id = excluded.inner_id,
-                top_id = excluded.top_id, bottom_id = excluded.bottom_id, shoes_id = excluded.shoes_id
-            RETURNING worn_on, outer_id, inner_id, top_id, bottom_id, shoes_id
-            """,
-            check_look(db, look) | {"worn_on": worn_on},
-        ).fetchone()
+        items = check_look(db, look)
+        db.execute("LOCK TABLE wear_items IN SHARE ROW EXCLUSIVE MODE")
+        put_items(db, "wear_items", "worn_on", worn_on, items)
+    return Wear(worn_on=worn_on, **look.model_dump())
 
 
 @app.delete("/api/wears/{worn_on}", status_code=204)
 def cancel_wear(worn_on: date) -> None:
     with connect() as db:
-        db.execute("DELETE FROM wears WHERE worn_on = %s", [worn_on])
+        db.execute("DELETE FROM wear_items WHERE worn_on = %s", [worn_on])

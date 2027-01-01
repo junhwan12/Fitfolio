@@ -37,6 +37,12 @@ podman exec fitfolio_db_1 psql -U fitfolio -c "SELECT count(*) FROM clothes;"
 
 `--single-transaction`을 쓰면 중간에 실패했을 때 모두 취소되어 기존 데이터가 남는다.
 
+백업한 뒤에 만든 테이블이 있으면 그 테이블이 기존 테이블을 가리켜 복구가 거부될 수 있다. 백업 후 추가한 테이블을 먼저 지우고 복구한다. 예를 들어 `009_wear_items.sql`을 적용하기 전으로 되돌리려면 먼저 아래를 실행한다. **그 뒤에 기록한 코디와 착용 기록은 사라진다.**
+
+```bash
+podman exec fitfolio_db_1 psql -U fitfolio -c "DROP TABLE outfit_items, wear_items;"
+```
+
 사진은 볼륨에 다시 넣는다. 같은 이름의 파일은 덮어쓰고, 백업에 없는 파일은 지우지 않는다. 볼륨이 없으면 `podman-compose up -d`로 먼저 만든다.
 
 ```bash
@@ -49,6 +55,7 @@ podman volume import fitfolio_photos ~/backups/파일.tar
 |---|---|---|
 | 2027-01-01 | 빈 연습용 DB에 복구 | 127벌 복구 |
 | 2027-01-01 | 연습용 DB의 옷을 모두 지운 뒤 복구 | 127벌 복구 |
+| 2027-01-02 | 임시 DB에 `009`를 적용한 뒤 이전 구조로 복구 | 127벌, 착용 기록 1건 복구 |
 
 ## 한계
 

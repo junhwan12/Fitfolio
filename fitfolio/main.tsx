@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { History, House, Shirt } from "lucide-react";
 import {
   emptyLook,
+  fits,
   request,
   sameLook,
   shrinkPhoto,
@@ -32,9 +33,9 @@ function loadDraft(clothes: Clothes[]): Look | null {
     const data = JSON.parse(localStorage.getItem(draftKey) ?? "null");
     if (!data) return null;
     let look = emptyLook;
-    for (const { key, type } of slots)
-      if (clothes.some((x) => x.id === data[key] && x.type === type))
-        look = wearItem(look, key, data[key]);
+    for (const slot of slots)
+      if (clothes.some((x) => x.id === data[slot.key] && fits(slot, x)))
+        look = wearItem(look, slot.key, data[slot.key], clothes);
     return look;
   } catch {
     return null;
@@ -270,7 +271,9 @@ function App() {
           saved={!!saved}
           editing={!saved && outfits.some((x) => x.id === source)}
           busy={busy}
-          onPick={(slot, id) => change(wearItem(look, slots[slot].key, id))}
+          onPick={(slot, id) =>
+            change(wearItem(look, slots[slot].key, id, clothes))
+          }
           onWear={wear}
           onSave={save}
           onChange={update}
