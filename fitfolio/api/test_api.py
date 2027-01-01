@@ -1,0 +1,267 @@
+"""API와 DB 규칙 시험. 빈 DB에 db/*.sql을 차례로 적용하고 시작한다.
+
+옷이 있는 DB에서는 첫 CREATE TABLE이 실패해 아무것도 바꾸지 않고 멈춘다.
+날씨 서비스에는 접속하지 않고 가짜 예보를 쓴다.
+"""
+
+import io
+import json
+import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+import weather
+
+api = TestClient(main.app)
+CLOTHES = {
+    "padding": ("아우터", "패딩·다운"),
+    "jacket": ("아우터", "재킷"),
+    "shirt": ("상의", "셔츠"),
+    "tee": ("상의", "티셔츠"),
+    "pants": ("하의", "데님 팬츠"),
+    "shoes": ("신발", "스니커즈"),
+    "belt": ("잡화", "벨트"),
+}
+
+
+@pytest.fixture(scope="session")
+def ids() -> dict[str, int]:
+    with main.connect() as db:
+        for file in sorted((Path(__file__).parent.parent / "db").glob("*.sql")):
+            db.execute(file.read_text(encoding="utf-8"))
+        return {
+            name: db.execute(
+                "INSERT INTO clothes (type, category, color, name) VALUES (%s, %s, '블랙', %s) RETURNING id",
+                [type, category, name],
+            ).fetchone()["id"]
+            for name, (type, category) in CLOTHES.items()
+        }
+
+
+@pytest.fixture(autouse=True)
+def clean(ids):
+    """시험마다 코디와 착용 기록을 비운다."""
+    with main.connect() as db:
+        db.execute("DELETE FROM outfits")
+        db.execute("DELETE FROM wear_items")
+
+
+@pytest.fixture
+def look(ids):
+    """look(top="tee", inner="shirt")처럼 옷 이름으로 코디를 만든다."""
+
+    def make(outer=None, inner=None, top="tee", bottom="pants", shoes="shoes"):
+        names = {"outer": outer, "inner": inner, "top": top, "bottom": bottom, "shoes": shoes}
+        return {f"{slot}_id": name and ids[name] for slot, name in names.items()}
+
+    return make
+
+
+# ---- 코디와 착용 기록
+
+
+def test_save_same_outfit_once(look):
+    first = api.post("/api/outfits", json=look(inner="shirt")).json()
+    again = api.post("/api/outfits", json=look(inner="shirt")).json()
+    other = api.post("/api/outfits", json=look()).json()
+    assert first == again == {"id": first["id"], **look(inner="shirt")}
+    assert [x["id"] for x in api.get("/api/outfits").json()] == [other["id"], first["id"]]
+
+
+def test_change_and_delete_outfit(look):
+    first = api.post("/api/outfits", json=look()).json()["id"]
+    second = api.post("/api/outfits", json=look(outer="padding")).json()["id"]
+    assert api.put(f"/api/outfits/{second}", json=look()).status_code == 409
+    changed = api.put(f"/api/outfits/{second}", json=look(outer="padding", inner="jacket"))
+    assert changed.json()["inner_id"] == look(inner="jacket")["inner_id"]
+    assert api.put("/api/outfits/999999", json=look(outer="jacket")).status_code == 404
+    assert api.delete(f"/api/outfits/{first}").status_code == 204
+    assert [x["id"] for x in api.get("/api/outfits").json()] == [second]
+
+
+def test_wear_replaces_whole_day(look):
+    api.put("/api/wears/2027-01-02", json=look(outer="padding", inner="jacket"))
+    api.put("/api/wears/2027-01-02", json=look())
+    api.put("/api/wears/2027-01-01", json=look(inner="shirt"))
+    assert api.get("/api/wears").json() == [
+        {"worn_on": "2027-01-02", **look()},
+        {"worn_on": "2027-01-01", **look(inner="shirt")},
+    ]
+    api.delete("/api/wears/2027-01-02")
+    assert len(api.get("/api/wears").json()) == 1
+
+
+def test_changing_outfit_keeps_wear(look):
+    outfit = api.post("/api/outfits", json=look()).json()["id"]
+    api.put("/api/wears/2027-01-02", json=look())
+    api.put(f"/api/outfits/{outfit}", json=look(outer="padding"))
+    api.delete(f"/api/outfits/{outfit}")
+    assert api.get("/api/wears").json() == [{"worn_on": "2027-01-02", **look()}]
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"inner": "jacket"},  # 아우터가 한 벌이면 아우터 자리에 입는다
+        {"outer": "padding", "inner": "padding"},
+        {"inner": "tee"},
+        {"outer": "shirt"},
+        {"top": "pants", "bottom": "tee"},
+        {"shoes": "belt"},
+        {"top": None},
+    ],
+)
+def test_reject_wrong_look(look, wrong):
+    assert api.post("/api/outfits", json=look(**wrong)).status_code == 422
+    assert api.put("/api/wears/2027-01-02", json=look(**wrong)).status_code == 422
+    assert api.get("/api/wears").json() == []
+
+
+# ---- DB가 직접 지키는 규칙
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [("top", "tee"), ("top", "shirt")],  # 같은 자리를 두 번
+        [("top", "tee"), ("inner", "tee")],  # 같은 옷을 두 자리에
+        [("hat", "tee")],  # 없는 자리
+    ],
+)
+def test_db_rejects_wrong_wear(ids, rows):
+    with pytest.raises(psycopg.errors.IntegrityError), main.connect() as db:
+        for slot, name in rows:
+            db.execute("INSERT INTO wear_items VALUES ('2027-01-02', %s, %s)", [slot, ids[name]])
+
+
+def test_db_keeps_worn_clothes(ids, look):
+    api.put("/api/wears/2027-01-02", json=look())
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), main.connect() as db:
+        db.execute("DELETE FROM clothes WHERE id = %s", [ids["tee"]])
+
+
+# ---- 옷
+
+
+def test_change_clothes(ids):
+    path = f"/api/clothes/{ids['shirt']}"
+    assert api.patch(path, json={"warmth": 2}).json()["warmth"] == 2
+    changed = api.patch(path, json={"short_name": " 셔츠 ", "sleeve": "긴팔"}).json()
+    assert (changed["short_name"], changed["sleeve"], changed["warmth"]) == ("셔츠", "긴팔", 2)
+    assert api.patch(path, json={"retired_on": "2027-01-02"}).json()["retired_on"] == "2027-01-02"
+    assert api.patch(path, json={"retired_on": None}).json()["retired_on"] is None
+    for wrong in ({}, {"warmth": 0}, {"warmth": 4}, {"short_name": " "}, {"sleeve": "7부"}):
+        assert api.patch(path, json=wrong).status_code == 422
+    assert api.patch("/api/clothes/999999", json={"warmth": 1}).status_code == 404
+
+
+def test_list_clothes_by_type():
+    assert len(api.get("/api/clothes").json()) == len(CLOTHES)
+    assert {x["name"] for x in api.get("/api/clothes?type=아우터").json()} == {"padding", "jacket"}
+
+
+def test_photo(ids, tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "PHOTO_DIR", tmp_path)
+    path = f"/api/clothes/{ids['tee']}/photo"
+    photo = b"\xff\xd8\xff" + b"0" * 10
+    saved = api.put(path, content=photo).json()
+    assert (tmp_path / saved["photo"]).read_bytes() == photo
+    assert api.put(path, content=b"<svg/>").status_code == 415
+    assert api.put(path, content=photo + b"0" * main.MAX_PHOTO_BYTES).status_code == 413
+    assert len(list(tmp_path.iterdir())) == 1
+
+
+# ---- 날씨
+
+DAY = date(2027, 1, 1)
+
+
+def forecast(temperature, chance=0, code=0):
+    """이틀치 시간별 예보. 값 대신 시각을 받는 함수를 넣을 수 있다."""
+    hours = [datetime(2027, 1, 1) + timedelta(hours=i) for i in range(48)]
+
+    def fill(value):
+        return [value(hour) if callable(value) else value for hour in hours]
+
+    return {
+        "time": [hour.isoformat(timespec="minutes") for hour in hours],
+        "temperature_2m": fill(temperature),
+        "precipitation_probability": fill(chance),
+        "weather_code": fill(code),
+    }
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """지금을 2027-01-01의 원하는 시각으로 바꾼다."""
+
+    class Clock(datetime):
+        hour_now = 12
+
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 1, cls.hour_now, 59, tzinfo=tz)
+
+    monkeypatch.setattr(weather, "datetime", Clock)
+    monkeypatch.setattr(weather, "saved", {"at": 0.0, "hourly": None})
+    return Clock
+
+
+@pytest.mark.parametrize(
+    ("cold", "hot", "advice"),
+    [
+        (0, 5, "패딩이 필요"),
+        (1, 8, "두툼한 아우터"),
+        (10, 15, "두툼한 아우터"),
+        (11, 18, "가벼운 아우터를"),
+        (16, 25, "낮에는 반팔"),
+        (17, 24, "긴팔이나 셔츠"),
+        (17, 25, "반팔이 좋아요"),
+    ],
+)
+def test_advice(cold, hot, advice):
+    assert advice in weather.advise(cold, hot)
+
+
+def test_weather_uses_colder_hour():
+    result = weather.summarize(forecast(lambda hour: -0.4 if hour.hour == 8 else 3.6), DAY)
+    assert (result.leave, result.back, result.advice) == (0, 4, "패딩이 필요해요")
+
+
+def test_rain_only_while_outside():
+    def at(hour, code):
+        return weather.summarize(forecast(5, lambda x: 80 if x.hour == hour else 0, code), DAY)
+
+    assert at(15, 73).rain_type == "눈"
+    assert at(15, 61).rain_type == "비"
+    assert at(3, 61).rain_type is None
+
+
+def test_weather_changes_to_tomorrow_at_23(clock):
+    weather.saved.update(hourly=forecast(5), at=time.monotonic())
+    clock.hour_now = 22
+    assert weather.get_weather().date == DAY
+    clock.hour_now = 23
+    assert weather.get_weather().date == DAY + timedelta(days=1)
+
+
+def test_weather_service_down(clock, monkeypatch):
+    def down(*args, **kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(weather, "urlopen", down)
+    assert api.get("/api/weather").status_code == 503
+
+    body = json.dumps({"hourly": forecast(5)}).encode()
+    monkeypatch.setattr(weather, "urlopen", lambda *args, **kwargs: io.BytesIO(body))
+    assert api.get("/api/weather").json()["leave"] == 5
+
+    # 오래된 예보라도 새로 받지 못하면 그대로 쓴다
+    weather.saved["at"] -= weather.KEEP + 1
+    monkeypatch.setattr(weather, "urlopen", down)
+    assert api.get("/api/weather").json()["leave"] == 5

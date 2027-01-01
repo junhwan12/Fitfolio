@@ -1,0 +1,44 @@
+name: CI
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    container: node:24-bookworm-slim
+    defaults:
+      run:
+        working-directory: fitfolio
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm run build
+
+  api:
+    runs-on: ubuntu-latest
+    container: python:3.13-slim-bookworm
+    services:
+      db:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_USER: fitfolio
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: fitfolio
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U fitfolio"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      POSTGRES_USER: fitfolio
+      POSTGRES_PASSWORD: ci
+      POSTGRES_DB: fitfolio
+    defaults:
+      run:
+        working-directory: fitfolio/api
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
