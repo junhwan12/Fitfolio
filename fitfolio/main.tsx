@@ -103,6 +103,20 @@ function App() {
   }
   const replace = (next: Clothes) =>
     setClothes((all) => all!.map((x) => (x.id === next.id ? next : x)));
+  // 배경은 올린 뒤에 따로 빠진다. 끝나면 바꿔 보여 주고, 안 되면 원본을 그대로 둔다
+  async function waitForCutout({ id, photo }: Clothes) {
+    for (let i = 0; i < 10; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const all = await request<Clothes[]>("clothes").catch(() => []);
+      const cutout = all.find((x) => x.id === id && x.photo === photo)?.cutout;
+      if (cutout)
+        return setClothes((now) =>
+          now!.map((x) =>
+            x.id === id && x.photo === photo ? { ...x, cutout } : x,
+          ),
+        );
+    }
+  }
   // 서버가 성공이라고 답한 뒤에만 화면을 바꾼다
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -208,15 +222,20 @@ function App() {
               await request<Clothes>("clothes/" + id, "PATCH", { sleeve }),
             )
           }
-          onPhoto={async (id, file) =>
+          onCutout={async (id, use_cutout) =>
             replace(
-              await request<Clothes>(
-                "clothes/" + id + "/photo",
-                "PUT",
-                await shrinkPhoto(file),
-              ),
+              await request<Clothes>("clothes/" + id, "PATCH", { use_cutout }),
             )
           }
+          onPhoto={async (id, file) => {
+            const next = await request<Clothes>(
+              "clothes/" + id + "/photo",
+              "PUT",
+              await shrinkPhoto(file),
+            );
+            replace(next);
+            waitForCutout(next);
+          }}
         />
       ) : page === "records" ? (
         <Records

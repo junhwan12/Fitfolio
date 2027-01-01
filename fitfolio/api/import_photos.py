@@ -116,11 +116,12 @@ def main():
                     continue
                 found = db.execute(
                     """
-                    UPDATE clothes SET photo = %s
+                    UPDATE clothes
+                    SET photo = %s, cutout = CASE WHEN photo = %s THEN cutout END
                     WHERE type = %s AND category = %s AND color = %s AND name = %s
                       AND size IS NOT DISTINCT FROM %s
                     """,
-                    [name, clothes[0], clothes[1], clothes[3], clothes[4], clothes[6] or None],
+                    [name, name, clothes[0], clothes[1], clothes[3], clothes[4], clothes[6] or None],
                 ).rowcount
                 linked += found
                 if not found:

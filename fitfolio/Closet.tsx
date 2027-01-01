@@ -11,11 +11,13 @@ function ItemSheet({
   item,
   onSleeve,
   onPhoto,
+  onCutout,
   onClose,
 }: {
   item: Clothes;
   onSleeve: (sleeve: Sleeve) => Promise<void>;
   onPhoto: (file: File) => Promise<void>;
+  onCutout: (use: boolean) => Promise<void>;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
@@ -78,6 +80,15 @@ function ItemSheet({
             >
               {item.photo ? "사진 바꾸기" : "사진 넣기"}
             </button>
+            {item.cutout && (
+              <button
+                className="gray"
+                disabled={busy}
+                onClick={() => run(() => onCutout(!item.use_cutout))}
+              >
+                {item.use_cutout ? "원본 쓰기" : "배경 빼기"}
+              </button>
+            )}
             <input
               ref={picker}
               type="file"
@@ -131,10 +142,12 @@ export function Closet({
   clothes,
   onSleeve,
   onPhoto,
+  onCutout,
 }: {
   clothes: Clothes[];
   onSleeve: (id: number, sleeve: Sleeve) => Promise<void>;
   onPhoto: (id: number, file: File) => Promise<void>;
+  onCutout: (id: number, use: boolean) => Promise<void>;
 }) {
   const [type, filter] = useState<string | null>(null),
     [openedId, open] = useState<number | null>(null);
@@ -197,6 +210,7 @@ export function Closet({
           item={opened}
           onSleeve={(sleeve) => onSleeve(opened.id, sleeve)}
           onPhoto={(file) => onPhoto(opened.id, file)}
+          onCutout={(use) => onCutout(opened.id, use)}
           onClose={() => open(null)}
         />
       )}

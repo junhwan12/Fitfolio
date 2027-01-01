@@ -16,6 +16,12 @@ services:
     volumes:
       - ./api:/app:Z
       - photos:/photos
+  cutout:
+    build: ./cutout
+    image: localhost/fitfolio-cutout:dev
+    env_file: .env
+    volumes:
+      - photos:/photos
   db:
     image: docker.io/library/postgres:18-bookworm
     env_file: .env
