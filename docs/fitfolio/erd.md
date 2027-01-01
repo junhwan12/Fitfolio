@@ -1,6 +1,6 @@
 # FITFOLIO ERD
 
-지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/009_wear_items.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
+지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/010_slot_key.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
 
 ```mermaid
 erDiagram

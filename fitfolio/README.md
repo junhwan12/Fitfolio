@@ -45,6 +45,7 @@ podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_S
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/007_add_short_name.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/008_add_retired_on.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/009_wear_items.sql
+podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/010_slot_key.sql
 python3 api/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
 podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
 ```
