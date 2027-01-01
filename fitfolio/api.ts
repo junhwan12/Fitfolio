@@ -29,6 +29,16 @@ export type Look = Record<(typeof slots)[number]["key"], number | null>;
 export type Outfit = Look & { id: number };
 export type Wear = Look & { worn_on: string };
 
+export type Weather = {
+  date: string;
+  /** 나갈 때(7~9시)와 돌아올 때(19~22시)의 기온 */
+  leave: number;
+  back: number;
+  advice: string;
+  rain: number;
+  rain_type: "비" | "눈" | null;
+};
+
 export const slots = [
   { key: "outer_id", type: "아우터", name: "아우터" },
   { key: "inner_id", type: "아우터", name: "안쪽 아우터" },

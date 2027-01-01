@@ -10,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel, StringConstraints
 
+from weather import Weather, get_weather
+
 PHOTO_DIR = Path("/photos")
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
@@ -192,6 +194,15 @@ def check_look(db, look: Look):
         if value is not None and types.get(value) != SLOTS[slot]:
             raise HTTPException(422, f"{SLOTS[slot]} 자리에 맞는 옷이 아니에요.")
     return values
+
+
+@app.get("/api/weather")
+def weather() -> Weather:
+    """서울 날씨와 옷차림 안내. 날씨 서비스가 멈춰도 나머지 기능은 동작한다."""
+    try:
+        return get_weather()
+    except (OSError, ValueError, KeyError):
+        raise HTTPException(503, "날씨를 불러오지 못했어요.")
 
 
 @app.get("/api/outfits")

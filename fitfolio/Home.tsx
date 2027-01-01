@@ -3,6 +3,7 @@ import { Bookmark, Check, Plus, X } from "lucide-react";
 import { isComplete, nameOf, slots, type Clothes, type Look } from "./api";
 import { ItemFilter } from "./ItemFilter";
 import { Photo } from "./Photo";
+import { WeatherLine } from "./WeatherLine";
 
 // 옷 고르기 창. 모바일은 하단, PC는 가운데에 뜬다. slot이 -1이면 닫힌다
 function PickerSheet({
@@ -136,6 +137,7 @@ export function Home({
           })}
         </time>
         <h1>오늘의 코디</h1>
+        <WeatherLine today={today} />
         <div aria-live="polite">
           {complete ? (
             <ul className="names">

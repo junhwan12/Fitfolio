@@ -46,6 +46,7 @@ http://localhost:5173 에서 확인합니다. 자세한 내용은 [`fitfolio/REA
 - [앞으로의 설계 초안](docs/fitfolio/architecture.md)
 - [변경 기록](fitfolio/CHANGELOG.md)
 - [테스트 기록](docs/fitfolio/test-results.md)
+- [기술 선택 기록](docs/fitfolio/decisions/)
 - [장애 기록](docs/fitfolio/troubleshooting/)
 - [DB와 사진 백업과 복구](docs/fitfolio/operations/backup-restore.md)
 
