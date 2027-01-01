@@ -26,7 +26,7 @@
 | 본문 글자 | `#151619` | |
 | 보조 글자 | `#636B78` | 초안의 `#86868B`는 흰 배경 대비가 약 3.6:1이라 작은 글자에 쓰지 않는다 |
 | 구분선 | `#EEEEEE` | |
-| 글꼴 | Arial, sans-serif | Pretendard 적용 (계획) |
+| 글꼴 | Pretendard Variable, Arial, sans-serif | 앱이 직접 제공하고 외부 CDN을 쓰지 않는다. 라이선스는 OFL-1.1 |
 | 모서리 | 버튼과 카드 14px, 큰 영역 28px | |
 | 선택 창 모션 | `--motion-dialog: 280ms` | 등장 ease-out, 퇴장 ease-in |
 
