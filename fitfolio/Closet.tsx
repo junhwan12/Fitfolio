@@ -1,15 +1,50 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { nameOf, sleeves, type Clothes, type Sleeve } from "./api";
+import { nameOf, sleeves, warmths, type Clothes, type Sleeve } from "./api";
 import { ItemFilter } from "./ItemFilter";
 import { Photo } from "./Photo";
 
 const types = ["아우터", "상의", "하의", "신발", "잡화"];
 
+// 여러 값 중 하나를 고르는 단추 한 줄
+function Choice<T extends string>({
+  name,
+  options,
+  value,
+  busy,
+  onPick,
+}: {
+  name: string;
+  options: readonly T[];
+  value: T | null;
+  busy: boolean;
+  onPick: (option: T) => void;
+}) {
+  return (
+    <div className="filters choice" role="group" aria-label={name}>
+      {name}
+      {options.map((option) => (
+        <button
+          key={option}
+          className={value === option ? "blue" : "gray"}
+          aria-pressed={value === option}
+          disabled={busy}
+          onClick={() => {
+            if (option !== value) onPick(option);
+          }}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // 열릴 때만 렌더링한다. 닫히면 부모가 제거한다
 function ItemSheet({
   item,
   onSleeve,
+  onWarmth,
   onPhoto,
   onCutout,
   onRename,
@@ -18,6 +53,7 @@ function ItemSheet({
 }: {
   item: Clothes;
   onSleeve: (sleeve: Sleeve) => Promise<void>;
+  onWarmth: (warmth: number) => Promise<void>;
   onPhoto: (file: File) => Promise<void>;
   onCutout: (use: boolean) => Promise<void>;
   onRename: (name: string) => Promise<void>;
@@ -145,24 +181,22 @@ function ItemSheet({
           </button>
         </form>
         {item.type === "상의" && (
-          <div className="sleeve">
-            <div className="filters" role="group" aria-label="소매">
-              소매
-              {sleeves.map((sleeve) => (
-                <button
-                  key={sleeve}
-                  className={item.sleeve === sleeve ? "blue" : "gray"}
-                  aria-pressed={item.sleeve === sleeve}
-                  disabled={busy}
-                  onClick={() => {
-                    if (sleeve !== item.sleeve) run(() => onSleeve(sleeve));
-                  }}
-                >
-                  {sleeve}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Choice
+            name="소매"
+            options={sleeves}
+            value={item.sleeve}
+            busy={busy}
+            onPick={(sleeve) => run(() => onSleeve(sleeve))}
+          />
+        )}
+        {["아우터", "상의", "하의"].includes(item.type) && (
+          <Choice
+            name="두께"
+            options={warmths}
+            value={item.warmth === null ? null : warmths[item.warmth - 1]}
+            busy={busy}
+            onPick={(name) => run(() => onWarmth(warmths.indexOf(name) + 1))}
+          />
         )}
         <div className="retire">
           <button
@@ -186,6 +220,7 @@ function ItemSheet({
 export function Closet({
   clothes: all,
   onSleeve,
+  onWarmth,
   onPhoto,
   onCutout,
   onRename,
@@ -193,6 +228,7 @@ export function Closet({
 }: {
   clothes: Clothes[];
   onSleeve: (id: number, sleeve: Sleeve) => Promise<void>;
+  onWarmth: (id: number, warmth: number) => Promise<void>;
   onPhoto: (id: number, file: File) => Promise<void>;
   onCutout: (id: number, use: boolean) => Promise<void>;
   onRename: (id: number, name: string) => Promise<void>;
@@ -275,6 +311,7 @@ export function Closet({
         <ItemSheet
           item={opened}
           onSleeve={(sleeve) => onSleeve(opened.id, sleeve)}
+          onWarmth={(warmth) => onWarmth(opened.id, warmth)}
           onPhoto={(file) => onPhoto(opened.id, file)}
           onCutout={(use) => onCutout(opened.id, use)}
           onRename={(name) => onRename(opened.id, name)}

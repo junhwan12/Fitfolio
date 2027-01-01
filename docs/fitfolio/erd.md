@@ -1,6 +1,6 @@
 # FITFOLIO ERD
 
-지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/010_slot_key.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
+지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/011_add_warmth.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
 
 ```mermaid
 erDiagram
@@ -21,6 +21,7 @@ erDiagram
     text size
     integer price "0 이상"
     text sleeve "민소매, 반팔, 긴팔"
+    integer warmth "1 얇음, 2 보통, 3 두꺼움"
     text photo "원본 사진 파일 이름"
     text cutout "배경을 뺀 사진 파일 이름"
     boolean use_cutout "배경을 뺀 사진을 쓸지"

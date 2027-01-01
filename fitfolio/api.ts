@@ -1,5 +1,7 @@
 export const sleeves = ["민소매", "반팔", "긴팔"] as const;
 export type Sleeve = (typeof sleeves)[number];
+// 두께는 DB에 1부터 3으로 저장한다
+export const warmths = ["얇음", "보통", "두꺼움"] as const;
 export type Clothes = {
   id: number;
   type: string;
@@ -17,6 +19,8 @@ export type Clothes = {
   price: number | null;
   photo: string | null;
   sleeve: Sleeve | null;
+  /** 1 얇음, 2 보통, 3 두꺼움. 신발과 잡화는 null */
+  warmth: number | null;
   /** 배경을 뺀 사진. 아직 만들지 않았으면 null */
   cutout: string | null;
   use_cutout: boolean;

@@ -223,6 +223,11 @@ function App() {
               await request<Clothes>("clothes/" + id, "PATCH", { sleeve }),
             )
           }
+          onWarmth={async (id, warmth) =>
+            replace(
+              await request<Clothes>("clothes/" + id, "PATCH", { warmth }),
+            )
+          }
           onCutout={async (id, use_cutout) =>
             replace(
               await request<Clothes>("clothes/" + id, "PATCH", { use_cutout }),
