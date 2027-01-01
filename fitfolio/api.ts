@@ -1,3 +1,5 @@
+export const sleeves = ["민소매", "반팔", "긴팔"] as const;
+export type Sleeve = (typeof sleeves)[number];
 export type Clothes = {
   id: number;
   type: string;
@@ -9,6 +11,7 @@ export type Clothes = {
   size: string | null;
   price: number | null;
   photo: string | null;
+  sleeve: Sleeve | null;
 };
 // 네 자리의 clothes.id. 아직 고르지 않은 자리는 null이다
 export type Look = Record<
@@ -40,14 +43,14 @@ export const isComplete = (look: Look) =>
 export async function request<T>(
   path: string,
   method = "GET",
-  look?: Look,
+  body?: object,
   signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch("/api/" + path, {
     method,
     signal,
-    headers: look && { "content-type": "application/json" },
-    body: look && JSON.stringify(look),
+    headers: body && { "content-type": "application/json" },
+    body: body && JSON.stringify(body),
   });
   if (!response.ok) {
     const detail = (await response.json().catch(() => null))?.detail;

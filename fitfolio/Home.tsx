@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check, Plus, X } from "lucide-react";
 import { isComplete, slots, type Clothes, type Look } from "./api";
+import { ItemFilter } from "./ItemFilter";
 import { Photo } from "./Photo";
 
 // 옷 고르기 창. 모바일은 하단, PC는 가운데에 뜬다. slot이 -1이면 닫힌다
@@ -57,21 +58,27 @@ function PickerSheet({
           </button>
         )}
         {items.length === 0 && <p>등록한 {type}가 없어요.</p>}
-        <ul className="items">
-          {items.map((item) => (
-            <li key={item.id}>
-              <button
-                className={look[key] === item.id ? "picked" : ""}
-                aria-current={look[key] === item.id}
-                onClick={() => onPick(shown, item.id)}
-              >
-                <Photo item={item} />
-                <b>{item.name}</b>
-                <span>{item.color}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {items.length > 0 && (
+          <ItemFilter key={key} items={items}>
+            {(matched) => (
+              <ul className="items">
+                {matched.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      className={look[key] === item.id ? "picked" : ""}
+                      aria-current={look[key] === item.id}
+                      onClick={() => onPick(shown, item.id)}
+                    >
+                      <Photo item={item} />
+                      <b>{item.name}</b>
+                      <span>{item.color}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ItemFilter>
+        )}
       </div>
     </dialog>
   );
