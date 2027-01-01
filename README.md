@@ -9,6 +9,13 @@
 - 옷장에서 보유한 옷을 종류별로 보기
 - 홈에서 아우터, 상의, 하의, 신발을 골라 코디 만들기
 - 코디 저장과 수정, 하루 한 건의 착용 기록
+- 옷 사진을 올리면 배경을 자동으로 제거
+
+## 구조
+
+![브라우저, web, api, db, cutout 컨테이너와 볼륨의 연결](docs/fitfolio/images/architecture.svg)
+
+동작 흐름과 지금까지의 과정은 [한눈에 보기](docs/fitfolio/overview.md)에 정리했습니다.
 
 ## 실행 방법
 
@@ -30,10 +37,13 @@ http://localhost:5173 에서 확인합니다. 자세한 내용은 [`fitfolio/REA
 | 개발 환경 | WSL2 Ubuntu 24.04, rootless Podman, podman-compose |
 | 백엔드 | Python, FastAPI |
 | 데이터베이스 | PostgreSQL 18 |
+| 사진 배경 제거 | rembg, U²-Net |
 
 ## 문서
 
-- [설계](docs/fitfolio/architecture.md)
+- [한눈에 보기: 현재 구조와 흐름](docs/fitfolio/overview.md)
+- [DB 구조(ERD)](docs/fitfolio/erd.md)
+- [앞으로의 설계 초안](docs/fitfolio/architecture.md)
 - [변경 기록](fitfolio/CHANGELOG.md)
 - [테스트 기록](docs/fitfolio/test-results.md)
 - [장애 기록](docs/fitfolio/troubleshooting/)

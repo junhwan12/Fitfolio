@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" role="img" aria-labelledby="title desc" font-family="'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">
+  <title id="title">FITFOLIO 현재 구조</title>
+  <desc id="desc">브라우저는 web 컨테이너에 접속하고, web은 API 요청을 api 컨테이너로 전달한다. api와 cutout은 db와 photos 볼륨을 함께 쓴다.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#151619" />
+    </marker>
+  </defs>
+  <style>
+    .name { font-size: 19px; font-weight: 700; fill: #151619 }
+    .sub { font-size: 14px; fill: #636b78 }
+    .zone { font-size: 15px; font-weight: 600; fill: #636b78 }
+    .label { font-size: 13px; fill: #151619 }
+    .box { fill: #fff; stroke: #151619; stroke-width: 1.5 }
+    .volume { fill: #edf3ff; stroke: #05f; stroke-width: 1.5 }
+    .line { fill: none; stroke: #151619; stroke-width: 1.5; marker-end: url(#arrow) }
+    .mount { fill: none; stroke: #05f; stroke-width: 1.5; stroke-dasharray: 5 4 }
+  </style>
+  <rect width="1200" height="690" fill="#fff" />
+
+  <rect x="330" y="24" width="846" height="642" rx="20" fill="#f6f7f9" />
+  <text x="352" y="56" class="zone">WSL2 Ubuntu 24.04 · rootless Podman</text>
+  <rect x="346" y="76" width="814" height="440" rx="16" fill="#fff" stroke="#c9ced6" stroke-width="1.5" />
+  <text x="366" y="106" class="zone">Compose 네트워크 fitfolio_default</text>
+
+  <rect x="24" y="150" width="176" height="110" rx="14" class="box" />
+  <text x="112" y="197" text-anchor="middle" class="name">브라우저</text>
+  <text x="112" y="223" text-anchor="middle" class="sub">Windows 11</text>
+
+  <rect x="366" y="150" width="184" height="110" rx="14" class="box" />
+  <text x="458" y="186" text-anchor="middle" class="name">web</text>
+  <text x="458" y="211" text-anchor="middle" class="sub">React · TypeScript</text>
+  <text x="458" y="233" text-anchor="middle" class="sub">Vite 개발 서버 5173</text>
+
+  <rect x="650" y="150" width="184" height="110" rx="14" class="box" />
+  <text x="742" y="186" text-anchor="middle" class="name">api</text>
+  <text x="742" y="211" text-anchor="middle" class="sub">Python · FastAPI</text>
+  <text x="742" y="233" text-anchor="middle" class="sub">Uvicorn 8000</text>
+
+  <rect x="950" y="150" width="184" height="110" rx="14" class="box" />
+  <text x="1042" y="186" text-anchor="middle" class="name">db</text>
+  <text x="1042" y="211" text-anchor="middle" class="sub">PostgreSQL 18</text>
+  <text x="1042" y="233" text-anchor="middle" class="sub">밖으로 포트를 열지 않음</text>
+
+  <rect x="750" y="370" width="184" height="110" rx="14" class="box" />
+  <text x="842" y="406" text-anchor="middle" class="name">cutout</text>
+  <text x="842" y="431" text-anchor="middle" class="sub">rembg · U²-Net</text>
+  <text x="842" y="453" text-anchor="middle" class="sub">배경 제거 워커</text>
+
+  <path d="M200 205H364" class="line" />
+  <text x="265" y="192" text-anchor="middle" class="label">127.0.0.1:5173</text>
+  <path d="M550 205H648" class="line" />
+  <text x="600" y="192" text-anchor="middle" class="label">/api/ 전달</text>
+  <path d="M834 205H948" class="line" />
+  <text x="892" y="192" text-anchor="middle" class="label">SQL 5432</text>
+  <path d="M934 425H990V262" class="line" />
+  <text x="978" y="326" text-anchor="end" class="label">새 사진 확인, 결과 기록</text>
+
+  <path d="M458 260V568" class="mount" />
+  <path d="M690 260V568" class="mount" />
+  <path d="M842 480V568" class="mount" />
+  <path d="M1090 260V568" class="mount" />
+  <text x="680" y="420" text-anchor="end" class="label">원본 저장, 사진 제공</text>
+
+  <rect x="366" y="568" width="184" height="72" rx="14" class="volume" />
+  <text x="458" y="600" text-anchor="middle" class="name">web_modules</text>
+  <text x="458" y="623" text-anchor="middle" class="sub">npm 패키지</text>
+  <rect x="650" y="568" width="284" height="72" rx="14" class="volume" />
+  <text x="792" y="600" text-anchor="middle" class="name">photos</text>
+  <text x="792" y="623" text-anchor="middle" class="sub">원본과 배경을 뺀 사진</text>
+  <rect x="998" y="568" width="148" height="72" rx="14" class="volume" />
+  <text x="1072" y="600" text-anchor="middle" class="name">db_data</text>
+  <text x="1072" y="623" text-anchor="middle" class="sub">옷, 코디, 착용 기록</text>
+
+  <path d="M24 590H64" class="line" />
+  <text x="76" y="595" class="label">요청하는 방향</text>
+  <path d="M24 622H64" class="mount" />
+  <text x="76" y="627" class="label">연결된 볼륨(데이터 보관)</text>
+</svg>
