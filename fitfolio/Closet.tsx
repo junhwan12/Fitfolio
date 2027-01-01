@@ -265,7 +265,7 @@ export function Closet({
   );
   return (
     <article className="closet">
-      <div className="closet-head">
+      <div className="title-row">
         <h1>
           {retired ? "정리한 옷" : "내 옷장"} <small>{clothes.length}</small>
         </h1>

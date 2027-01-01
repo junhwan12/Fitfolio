@@ -1,0 +1,139 @@
+"""날씨에 맞는 코디를 추천한다. 점수가 높은 조합부터 서로 다른 코디를 고른다.
+
+1. 기온에 맞지 않는 옷을 뺀다.
+2. 남은 옷을 섞어 색, 분위기, 최근 착용으로 점수를 매긴다.
+3. 가장 높은 것을 고르고, 이미 고른 옷은 점수를 낮춰 다음 것을 고른다.
+"""
+
+import random
+from datetime import date
+
+from weather import Weather
+
+COUNT = 10
+SAMPLES = 3000  # 조합이 수십만 개까지 늘어나 일부만 뽑아 비교한다
+
+# 이름에 든 낱말로 색을 묶는다. 앞에 있는 것부터 찾는다
+COLORS = [
+    ("red", ("버건디", "레드", "와인")),
+    ("purple", ("바이올렛", "퍼플")),
+    ("earth", ("카키", "올리브", "그린", "포레스트", "브라운")),
+    ("navy", ("네이비", "인디고")),
+    ("blue", ("블루",)),
+    ("beige", ("베이지", "크림", "오트밀")),
+    ("gray", ("그레이", "차콜", "멜란지")),
+    ("black", ("블랙",)),
+    ("white", ("화이트",)),
+]
+NEUTRAL = {"navy", "beige", "gray", "black", "white"}  # 어느 색과도 어울리는 색
+
+# 0 편한 옷, 2 격식 있는 옷. 적지 않은 카테고리는 1
+MOOD = {
+    "맨투맨·후드": 0,
+    "기능성": 0,
+    "쇼츠": 0,
+    "트레이닝 팬츠": 0,
+    "운동화": 0,
+    "샌들/슬리퍼": 0,
+    "블레이저": 2,
+    "슬랙스·포멀 팬츠": 2,
+    "구두": 2,
+}
+# 일주일 안에 입은 옷의 감점. 상의는 자주 갈아입고 아우터와 신발은 반복해도 괜찮다
+RECENT = {"아우터": 1, "상의": 5, "하의": 2, "신발": 1}
+# 앞에서 이미 추천한 옷의 감점
+SHOWN = {"아우터": 1, "상의": 5, "하의": 3, "신발": 2}
+
+
+def color_of(item: dict) -> str:
+    main = item["color"].split(":")[0]  # '블랙:화이트'는 블랙이 바탕색
+    return next((name for name, words in COLORS if any(w in main for w in words)), "other")
+
+
+def suits(item: dict, weather: Weather) -> bool:
+    """이 기온에 입을 만한 옷인지. 두께를 모르면 보통으로 본다."""
+    cold, hot = min(weather.leave, weather.back), weather.high
+    warmth = item["warmth"] or 2
+    match item["type"]:
+        case "아우터":
+            if cold <= 0:
+                return warmth == 3
+            if cold <= 10:
+                return warmth == 2 or (warmth == 3 and cold <= 5)
+            return cold < 17 and warmth == 1
+        case "상의":
+            if hot >= 25:
+                return item["sleeve"] == "반팔" or (item["sleeve"] == "민소매" and hot >= 30)
+            if item["sleeve"] != "긴팔":
+                return False
+            return {1: hot >= 20, 2: True, 3: hot < 18}[warmth]
+        case "하의":
+            if item["category"] == "쇼츠":
+                return hot >= 25
+            return {1: hot >= 20, 2: hot < 30, 3: cold <= 10}[warmth]
+        case "신발":
+            return item["category"] != "샌들/슬리퍼" or (cold >= 20 and not weather.rain_type)
+    return False
+
+
+def score(items: list[dict], weather: Weather, worn: dict[int, date]) -> float:
+    """조합의 점수. 높을수록 좋다."""
+    points = 0.0
+    colors = {item["type"]: color_of(item) for item in items}
+    # 튀는 색은 한 가지만
+    points -= 4 * max(0, len(set(colors.values()) - NEUTRAL) - 1)
+    if colors["상의"] == colors["하의"]:
+        points -= 2
+    if colors.get("아우터") == colors["상의"]:
+        points -= 1
+    moods = [MOOD.get(item["category"], 1) for item in items]
+    if max(moods) - min(moods) == 2:
+        points -= 4
+    cold = min(weather.leave, weather.back)
+    for item in items:
+        if item["id"] in worn:
+            days = abs((weather.date - worn[item["id"]]).days)
+            points -= RECENT[item["type"]] * max(0, 7 - days) / 7
+        if item["type"] == "아우터" and cold <= 10 and item["category"] == "패딩·다운":
+            points += 2
+        if item["type"] == "상의" and cold <= 0 and item["warmth"] == 3:
+            points += 1
+        if item["type"] == "신발" and weather.rain_type:
+            name = f"{item['name']} {item['short_name']}"
+            points += 3 * ("고어텍스" in name) - 3 * ("스웨이드" in name)
+    return points
+
+
+def recommend(clothes: list[dict], worn: dict[int, date], weather: Weather) -> list[dict]:
+    """{자리_id: 옷 번호}의 목록. worn은 옷마다 마지막으로 입은 날.
+
+    같은 날에는 순서가 같고, 날이 바뀌면 점수가 비슷한 조합의 순서가 바뀐다.
+    """
+    chance = random.Random(weather.date.isoformat())
+    pools = []
+    for type in ("아우터", "상의", "하의", "신발"):
+        own = [x for x in clothes if x["type"] == type and not x["retired_on"]]
+        fit = [x for x in own if suits(x, weather)]
+        # 상의, 하의, 신발은 꼭 있어야 하므로 맞는 것이 없으면 가진 것에서 고른다
+        pools.append(fit or ([None] if type == "아우터" else own))
+    if not all(pools):
+        return []
+    looks = {
+        tuple(x["id"] if x else None for x in items): items
+        for items in ([chance.choice(pool) for pool in pools] for _ in range(SAMPLES))
+    }
+    points = {
+        key: score([x for x in items if x], weather, worn) + 2 * chance.random()
+        for key, items in looks.items()
+    }
+    result = []
+    while points and len(result) < COUNT:
+        best = max(points, key=points.get)
+        del points[best]
+        result.append(
+            dict(zip(("outer_id", "top_id", "bottom_id", "shoes_id"), best, strict=True))
+        )
+        shown = {x["id"]: SHOWN[x["type"]] for x in looks[best] if x}
+        for key in points:
+            points[key] -= sum(shown.get(id, 0) for id in key)
+    return result

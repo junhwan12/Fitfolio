@@ -31,6 +31,7 @@ class Weather(BaseModel):
     date: date
     leave: int
     back: int
+    high: int
     advice: str
     rain: int
     rain_type: Literal["비", "눈"] | None
@@ -71,6 +72,7 @@ def summarize(hourly: dict, day: date) -> Weather:
         return [round(t) for t, _, _ in pick(hour_range) if t is not None]
 
     leave, back = min(temperatures(LEAVE)), min(temperatures(RETURN))
+    high = max(temperatures(DAY))
     rain = max((chance or 0 for _, chance, _ in pick(DAY)), default=0)
     rain_type = None
     if rain >= 50:
@@ -80,7 +82,8 @@ def summarize(hourly: dict, day: date) -> Weather:
         date=day,
         leave=leave,
         back=back,
-        advice=advise(min(leave, back), max(temperatures(DAY))),
+        high=high,
+        advice=advise(min(leave, back), high),
         rain=rain,
         rain_type=rain_type,
     )

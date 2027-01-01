@@ -97,7 +97,9 @@ export function Home({
   worn,
   saved,
   editing,
+  suggested,
   busy,
+  onSuggest,
   onPick,
   onWear,
   onSave,
@@ -111,7 +113,10 @@ export function Home({
   saved: boolean;
   /** 저장한 코디를 불러와 옷을 바꾼 상태 */
   editing: boolean;
+  /** 지금 보이는 코디가 추천받은 것인지 */
+  suggested: boolean;
   busy: boolean;
+  onSuggest: () => void;
   onPick: (slot: number, id: number | null) => void;
   onWear: () => void;
   onSave: () => void;
@@ -136,7 +141,12 @@ export function Home({
             weekday: "long",
           })}
         </time>
-        <h1>오늘의 코디</h1>
+        <div className="title-row">
+          <h1>오늘의 코디</h1>
+          <button className="gray" disabled={busy} onClick={onSuggest}>
+            {suggested ? "다른 추천" : "추천 받기"}
+          </button>
+        </div>
         <WeatherLine today={today} />
         <div aria-live="polite">
           {complete ? (
@@ -154,7 +164,9 @@ export function Home({
               })}
             </ul>
           ) : (
-            <p>상의, 하의, 신발을 고르면 입거나 저장할 수 있어요.</p>
+            <p>
+              추천을 받거나 상의, 하의, 신발을 고르면 입거나 저장할 수 있어요.
+            </p>
           )}
           {retired.length > 0 && (
             <p>
