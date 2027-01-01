@@ -127,12 +127,14 @@ export function Closet({
   );
   return (
     <article className="closet">
-      <h1>내 옷장</h1>
+      <h1>
+        내 옷장 <small>{clothes.length}</small>
+      </h1>
       {!clothes.length ? (
         <p>아직 등록한 옷이 없어요.</p>
       ) : (
         <>
-          <div className="filters" role="group" aria-label="종류">
+          <div className="filters types" role="group" aria-label="종류">
             {[null, ...types].map((t) => (
               <button
                 key={t}
@@ -140,7 +142,7 @@ export function Closet({
                 aria-pressed={type === t}
                 onClick={() => filter(t)}
               >
-                {t ?? "전체"} {of(t).length}
+                {t ?? "전체"}
               </button>
             ))}
           </div>

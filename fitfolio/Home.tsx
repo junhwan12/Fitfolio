@@ -28,15 +28,17 @@ function PickerSheet({
       // 닫힐 때 브라우저가 이 버튼으로 포커스를 돌려준다
       document.getElementById("slot-" + slot)?.focus({ preventScroll: true });
       sheet.showModal();
-      sheet.scrollTop = 0;
     } else if (slot < 0 && sheet.open) sheet.close();
   }, [slot]);
-  const { key, type } = slots[shown];
-  const items = clothes.filter((x) => x.type === type);
+  const { key, type, name } = slots[shown];
+  // 바깥에 입은 아우터는 안쪽 자리에서 고를 수 없다
+  const items = clothes.filter(
+    (x) => x.type === type && !(key === "inner_id" && x.id === look.outer_id),
+  );
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className="sheet picker"
       aria-labelledby="sheet-title"
       onClose={() => {
         if (!ref.current?.open) onClose();
@@ -47,14 +49,14 @@ function PickerSheet({
     >
       <div>
         <div className="sheet-head">
-          <h2 id="sheet-title">{type} 고르기</h2>
+          <h2 id="sheet-title">{name} 고르기</h2>
           <button aria-label="닫기" onClick={onClose}>
             <X />
           </button>
         </div>
-        {key === "outer_id" && look.outer_id !== null && (
+        {type === "아우터" && look[key] !== null && (
           <button className="gray none" onClick={() => onPick(shown, null)}>
-            아우터 없이 입기
+            {look.inner_id === null ? "아우터 없이 입기" : "이 아우터 빼기"}
           </button>
         )}
         {items.length === 0 && <p>등록한 {type}가 없어요.</p>}
@@ -135,15 +137,17 @@ export function Home({
         </p>
       </section>
       <div className="look">
-        {slots.map(({ key, type }, s) => {
+        {slots.map(({ key, name }, s) => {
           const item = items[s];
+          // 아우터를 고른 뒤에만 한 벌 더 입을 수 있다
+          if (key === "inner_id" && look.outer_id === null) return null;
           return (
             <button
               key={key}
               id={"slot-" + s}
-              className={item ? "" : "empty"}
+              className={key.replace("_id", "") + (item ? "" : " empty")}
               aria-haspopup="dialog"
-              aria-label={item ? `${type} ${item.name} 바꾸기` : `${type} 고르기`}
+              aria-label={item ? `${name} ${item.name} 바꾸기` : `${name} 고르기`}
               onClick={() => pick(s)}
             >
               {item ? (
@@ -151,7 +155,7 @@ export function Home({
               ) : (
                 <span>
                   <Plus aria-hidden="true" />
-                  {type}
+                  {key === "inner_id" ? "겹쳐 입기" : name}
                 </span>
               )}
             </button>

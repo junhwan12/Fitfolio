@@ -6,6 +6,7 @@ import {
   request,
   sameLook,
   slots,
+  wearItem,
   type Clothes,
   type Look,
   type Outfit,
@@ -29,10 +30,10 @@ function loadDraft(clothes: Clothes[]): Look | null {
   try {
     const data = JSON.parse(localStorage.getItem(draftKey) ?? "null");
     if (!data) return null;
-    const look = { ...emptyLook };
+    let look = emptyLook;
     for (const { key, type } of slots)
       if (clothes.some((x) => x.id === data[key] && x.type === type))
-        look[key] = data[key];
+        look = wearItem(look, key, data[key]);
     return look;
   } catch {
     return null;
@@ -212,8 +213,8 @@ function App() {
           outfits={outfits}
           wears={wears}
           onOpen={(next, id) => {
-            const { outer_id, top_id, bottom_id, shoes_id } = next;
-            change({ outer_id, top_id, bottom_id, shoes_id });
+            const { outer_id, inner_id, top_id, bottom_id, shoes_id } = next;
+            change({ outer_id, inner_id, top_id, bottom_id, shoes_id });
             setSource(id);
             open("home");
           }}
@@ -227,7 +228,7 @@ function App() {
           saved={!!saved}
           editing={!saved && outfits.some((x) => x.id === source)}
           busy={busy}
-          onPick={(slot, id) => change({ ...look, [slots[slot].key]: id })}
+          onPick={(slot, id) => change(wearItem(look, slots[slot].key, id))}
           onWear={wear}
           onSave={save}
           onChange={update}

@@ -38,9 +38,10 @@ class ClothesChange(BaseModel):
 
 
 class Look(BaseModel):
-    """옷 네 자리의 clothes.id. 더운 날에는 아우터를 비울 수 있다."""
+    """각 자리의 clothes.id. 아우터는 비울 수 있고, 한 벌 더 입으면 inner_id에 넣는다."""
 
     outer_id: int | None = None
+    inner_id: int | None = None
     top_id: int
     bottom_id: int
     shoes_id: int
@@ -54,7 +55,13 @@ class Wear(Look):
     worn_on: date
 
 
-SLOTS = {"outer_id": "아우터", "top_id": "상의", "bottom_id": "하의", "shoes_id": "신발"}
+SLOTS = {
+    "outer_id": "아우터",
+    "inner_id": "아우터",
+    "top_id": "상의",
+    "bottom_id": "하의",
+    "shoes_id": "신발",
+}
 
 
 def connect():
@@ -103,6 +110,8 @@ def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
 
 def check_look(db, look: Look):
     """각 자리에 맞는 종류의 옷인지 확인한다. 외래 키는 옷이 있는지만 확인한다."""
+    if look.inner_id is not None and look.outer_id in (None, look.inner_id):
+        raise HTTPException(422, "안쪽 아우터는 다른 아우터와 함께 입어야 해요.")
     values = look.model_dump(include=set(SLOTS))
     rows = db.execute(
         "SELECT id, type FROM clothes WHERE id = ANY(%s)",
@@ -120,7 +129,7 @@ def list_outfits() -> list[Outfit]:
     """저장한 코디. 최근에 저장한 것부터 돌려준다."""
     with connect() as db:
         return db.execute(
-            "SELECT id, outer_id, top_id, bottom_id, shoes_id FROM outfits ORDER BY id DESC"
+            "SELECT id, outer_id, inner_id, top_id, bottom_id, shoes_id FROM outfits ORDER BY id DESC"
         ).fetchall()
 
 
@@ -130,11 +139,11 @@ def save_outfit(look: Look) -> Outfit:
     with connect() as db:
         return db.execute(
             """
-            INSERT INTO outfits (outer_id, top_id, bottom_id, shoes_id)
-            VALUES (%(outer_id)s, %(top_id)s, %(bottom_id)s, %(shoes_id)s)
-            ON CONFLICT (outer_id, top_id, bottom_id, shoes_id)
+            INSERT INTO outfits (outer_id, inner_id, top_id, bottom_id, shoes_id)
+            VALUES (%(outer_id)s, %(inner_id)s, %(top_id)s, %(bottom_id)s, %(shoes_id)s)
+            ON CONFLICT (outer_id, inner_id, top_id, bottom_id, shoes_id)
             DO UPDATE SET top_id = excluded.top_id
-            RETURNING id, outer_id, top_id, bottom_id, shoes_id
+            RETURNING id, outer_id, inner_id, top_id, bottom_id, shoes_id
             """,
             check_look(db, look),
         ).fetchone()
@@ -147,10 +156,10 @@ def change_outfit(outfit_id: int, look: Look) -> Outfit:
         try:
             outfit = db.execute(
                 """
-                UPDATE outfits SET outer_id = %(outer_id)s, top_id = %(top_id)s,
-                    bottom_id = %(bottom_id)s, shoes_id = %(shoes_id)s
+                UPDATE outfits SET outer_id = %(outer_id)s, inner_id = %(inner_id)s,
+                    top_id = %(top_id)s, bottom_id = %(bottom_id)s, shoes_id = %(shoes_id)s
                 WHERE id = %(id)s
-                RETURNING id, outer_id, top_id, bottom_id, shoes_id
+                RETURNING id, outer_id, inner_id, top_id, bottom_id, shoes_id
                 """,
                 check_look(db, look) | {"id": outfit_id},
             ).fetchone()
@@ -173,7 +182,7 @@ def list_wears() -> list[Wear]:
     with connect() as db:
         return db.execute(
             """
-            SELECT worn_on, outer_id, top_id, bottom_id, shoes_id
+            SELECT worn_on, outer_id, inner_id, top_id, bottom_id, shoes_id
             FROM wears ORDER BY worn_on DESC
             """
         ).fetchall()
@@ -185,12 +194,13 @@ def wear(worn_on: date, look: Look) -> Wear:
     with connect() as db:
         return db.execute(
             """
-            INSERT INTO wears (worn_on, outer_id, top_id, bottom_id, shoes_id)
-            VALUES (%(worn_on)s, %(outer_id)s, %(top_id)s, %(bottom_id)s, %(shoes_id)s)
+            INSERT INTO wears (worn_on, outer_id, inner_id, top_id, bottom_id, shoes_id)
+            VALUES (%(worn_on)s, %(outer_id)s, %(inner_id)s,
+                %(top_id)s, %(bottom_id)s, %(shoes_id)s)
             ON CONFLICT (worn_on) DO UPDATE SET
-                outer_id = excluded.outer_id, top_id = excluded.top_id,
-                bottom_id = excluded.bottom_id, shoes_id = excluded.shoes_id
-            RETURNING worn_on, outer_id, top_id, bottom_id, shoes_id
+                outer_id = excluded.outer_id, inner_id = excluded.inner_id,
+                top_id = excluded.top_id, bottom_id = excluded.bottom_id, shoes_id = excluded.shoes_id
+            RETURNING worn_on, outer_id, inner_id, top_id, bottom_id, shoes_id
             """,
             check_look(db, look) | {"worn_on": worn_on},
         ).fetchone()

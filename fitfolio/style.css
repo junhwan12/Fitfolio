@@ -57,6 +57,11 @@ h1 {
   font-size: 42px;
   margin: 14px 0;
 }
+h1 small {
+  color: #636b78;
+  font-size: 0.5em;
+  letter-spacing: 0;
+}
 p,
 time {
   color: #636b78;
@@ -142,7 +147,7 @@ footer button {
 footer .blue {
   flex: 2;
 }
-/* 왼쪽에 아우터와 하의, 오른쪽에 상의와 신발을 엇갈려 펼친다 */
+/* 왼쪽에 아우터와 하의, 오른쪽에 안쪽 아우터, 상의, 신발을 엇갈려 펼친다 */
 .look {
   grid-area: 1/2/3/3;
   display: grid;
@@ -171,18 +176,29 @@ footer .blue {
   height: 100%;
   aspect-ratio: auto;
 }
-.look button:nth-child(1) {
+.look .outer {
   grid-area: 1/1/11/2;
 }
-.look button:nth-child(2) {
-  grid-area: 3/2/12/3;
+.look .top {
+  grid-area: 4/2/13/3;
 }
-.look button:nth-child(3) {
+.look .bottom {
   grid-area: 11/1/21/2;
   margin-top: 10px;
 }
-.look button:nth-child(4) {
+.look .shoes {
   grid-area: 13/2/20/3;
+}
+.look .inner {
+  grid-area: 1/2/8/3;
+}
+.look .inner:not(.empty) ~ .top {
+  grid-area: 8/2/15/3;
+  margin-top: 10px;
+}
+.look .inner:not(.empty) ~ .shoes {
+  grid-area: 15/2/21/3;
+  margin-top: 10px;
 }
 .look .empty {
   margin: 5px 0;
@@ -193,6 +209,17 @@ footer .blue {
   display: grid;
   justify-items: center;
   gap: 6px;
+}
+/* 겹쳐 입기는 선택이라 상의 위의 작은 단추로 둔다 */
+.look .inner.empty {
+  grid-area: 1/2/4/3;
+  align-self: start;
+  height: 44px;
+  margin: 0;
+}
+.look .inner.empty > span {
+  display: flex;
+  align-items: center;
 }
 /* 옷 목록: 옷장과 고르기 창이 함께 쓴다 */
 .items {
@@ -227,9 +254,9 @@ footer .blue {
 }
 .sheet .items {
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  margin-top: 8px;
 }
 .sheet .none {
+  flex: none;
   width: 100%;
   min-height: 44px;
   margin: 4px 0 12px;
@@ -248,25 +275,33 @@ footer .blue {
   min-height: 44px;
   padding: 10px 14px;
 }
-/* 종류 안에서 다시 거르는 작은 단추. 휴대폰에서는 옆으로 민다 */
-.filters.sub {
-  flex-wrap: nowrap;
+/* 종류 안에서 다시 거르는 작은 단추. 한 줄로 두고 넘치면 옆으로 민다 */
+.chips {
+  display: flex;
+  flex: none;
   gap: 4px;
-  margin: 0 -5.5% 6px;
-  padding: 0 5.5%;
+  margin: 0 -5.5% 10px;
+  padding: 0 5.5% 4px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
-.filters.sub + .items {
-  margin-top: 14px;
+.chips > div {
+  display: flex;
+  gap: 4px;
+  padding-left: 8px;
+  margin-left: 4px;
+  border-left: 1px solid #eee;
 }
-.filters.sub button {
+.chips button {
   flex: none;
+  min-height: 44px;
   padding: 10px 12px;
   color: #636b78;
   font-size: 13px;
+  white-space: nowrap;
 }
-.filters.sub button[aria-pressed="true"] {
+.chips button[aria-pressed="true"] {
   background: #edf3ff;
   color: #05f;
 }
@@ -343,14 +378,17 @@ footer .blue {
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
+.thumbs:has(:nth-child(5)) {
+  grid-template-columns: repeat(5, 1fr);
+}
 .thumbs .photo {
   font-size: 11px;
 }
 @media (min-width: 761px) {
-  .filters.sub {
-    flex-wrap: wrap;
+  .chips {
     margin-inline: 0;
     padding-inline: 0;
+    scrollbar-width: thin; /* 마우스로도 옆으로 밀 수 있게 막대를 보인다 */
   }
   .closet .items {
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -418,6 +456,17 @@ footer .blue {
   .records {
     padding: 18px 0 40px;
   }
+  /* 종류 여섯 개를 한 줄에 맞춘다 */
+  .types {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 12px 0;
+  }
+  .types button {
+    flex: 1;
+    padding: 10px 0;
+    white-space: nowrap;
+  }
 }
 /* 창: 기본은 모바일 하단, 761px부터 가운데 모달 */
 :root {
@@ -484,6 +533,25 @@ footer .blue {
   height: 44px;
   margin-right: -10px;
 }
+/* 고르기 창은 옷이 몇 벌이든 크기가 같고 목록만 스크롤된다 */
+.picker {
+  height: 85dvh;
+  overflow: hidden;
+}
+.picker > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: 0;
+}
+.picker .items {
+  flex: 1;
+  align-content: start;
+  min-height: 0;
+  padding-bottom: 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 html:has(.sheet[open]) {
   overflow: hidden;
 }
@@ -513,6 +581,13 @@ html:has(.sheet[open]) {
   }
   .sheet > div {
     padding: 8px 28px 28px;
+  }
+  .picker {
+    width: min(720px, 90%);
+    height: min(720px, 85dvh);
+  }
+  .picker > div {
+    padding-bottom: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
