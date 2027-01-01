@@ -356,6 +356,108 @@ nav svg {
     font-size: 12px;
   }
 }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+}
+.filters button {
+  min-height: 44px;
+  padding: 10px 14px;
+}
+.closet {
+  padding: 18px 0 40px;
+}
+.closet [role="alert"] button {
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.closet ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 20px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.closet li button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.closet li button:hover {
+  background: none;
+}
+.closet li b,
+.closet li button > span:last-child {
+  display: block;
+  margin-top: 6px;
+}
+.closet li button > span:last-child {
+  color: #636b78;
+  font-weight: normal;
+}
+.photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/5;
+  overflow: hidden;
+  background: #f6f7f9;
+  border-radius: 14px;
+  color: #636b78;
+  font-size: 12px;
+  font-weight: normal;
+  text-align: center;
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  mix-blend-mode: multiply; /* 흰 배경 사진이 회색 칸에 자연스럽게 섞인다 */
+}
+.detail {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 18px;
+  align-items: start;
+  margin-top: 12px;
+}
+.detail dl {
+  margin: 0;
+  font-size: 14px;
+}
+.detail dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #eee;
+}
+.detail dt {
+  flex: none;
+  color: #636b78;
+}
+.detail dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  word-break: keep-all;
+}
+@media (min-width: 761px) {
+  .closet {
+    padding-top: 40px;
+  }
+  .closet ul {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 28px 16px;
+  }
+}
 /* 품목 교체 창: 기본은 모바일 하단, 761px부터 가운데 모달 */
 :root {
   --motion-dialog: 280ms;

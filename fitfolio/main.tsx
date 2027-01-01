@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { loadBody, sampleBody, saveBody, type Body } from "./body";
 import { BodySheet } from "./BodySheet";
+import { Closet } from "./Closet";
 import { labels, names, photo } from "./clothes";
 import { Look } from "./Look";
 const initial = [
@@ -185,7 +186,8 @@ function App() {
         </button>
         <nav aria-label="주요 메뉴">
           {[
-            { name: "홈", Icon: House, to: 0, on: tab !== 2 },
+            { name: "홈", Icon: House, to: 0, on: tab < 2 },
+            { name: "옷장", Icon: Shirt, to: 3, on: tab === 3 },
             { name: "기록", Icon: History, to: 2, on: tab === 2 },
           ].map(({ name, Icon, to, on }) => (
             <button
@@ -209,7 +211,9 @@ function App() {
           이 브라우저에서는 새로고침 후 기록이 사라질 수 있습니다.
         </p>
       )}
-      {tab === 2 ? (
+      {tab === 3 ? (
+        <Closet />
+      ) : tab === 2 ? (
         <article>
           {["저장한 코디", "착용 기록"].map((title, t) => (
             <section key={t}>
