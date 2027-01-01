@@ -1,3 +1,5 @@
+/* 화면에 나온 글자에 필요한 조각만 내려받는다 */
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 * {
   box-sizing: border-box;
 }
@@ -6,7 +8,8 @@ body {
   max-width: 1160px;
   padding: 0 5%;
   font:
-    16px Arial,
+    16px "Pretendard Variable",
+    Arial,
     sans-serif;
   color: #151619;
 }
@@ -24,8 +27,9 @@ header {
   justify-content: space-between;
 }
 strong {
-  font: 1000 25px Arial;
-  letter-spacing: -1.6px;
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: -0.8px;
 }
 button {
   font: inherit;
