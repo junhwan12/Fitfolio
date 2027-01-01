@@ -27,7 +27,7 @@ podman volume rm fitfolio_web_modules
 podman-compose up -d --build
 ```
 
-**`podman-compose down -v`는 쓰지 않는다.** DB 데이터가 있는 `fitfolio_db_data` 볼륨까지 지운다.
+**`podman-compose down -v`는 쓰지 않는다.** DB 데이터가 있는 `fitfolio_db_data`와 사진이 있는 `fitfolio_photos` 볼륨까지 지운다.
 
 DB에는 `podman exec -it fitfolio_db_1 psql -U fitfolio`로 접속한다. 노트북 밖은 물론 노트북에도 포트를 열지 않았다. `.env`의 비밀번호는 빈 볼륨으로 처음 켤 때만 적용되므로, 나중에 `.env`만 고쳐서는 바뀌지 않는다.
 
@@ -37,8 +37,15 @@ DB에는 `podman exec -it fitfolio_db_1 psql -U fitfolio`로 접속한다. 노�
 
 ```sh
 podman exec -i fitfolio_db_1 psql -U fitfolio < db/001_clothes.sql
-python3 db/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
+podman exec -i fitfolio_db_1 psql -U fitfolio < db/002_add_photo.sql
+python3 api/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
 podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
+```
+
+사진은 시트를 xlsx로 받아 옷과 연결한다. 파일은 `photos` 볼륨에, 파일 이름은 DB에 저장한다. 여러 번 실행해도 된다.
+
+```sh
+podman exec -i fitfolio_api_1 python import_photos.py < ~/closet.xlsx
 ```
 
 Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다.

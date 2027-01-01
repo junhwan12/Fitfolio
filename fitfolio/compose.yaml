@@ -15,6 +15,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./api:/app:Z
+      - photos:/photos
   db:
     image: docker.io/library/postgres:18-bookworm
     env_file: .env
@@ -24,3 +25,4 @@ services:
 volumes:
   db_data:
   web_modules:
+  photos:

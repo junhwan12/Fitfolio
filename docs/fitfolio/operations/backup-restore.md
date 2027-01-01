@@ -1,6 +1,6 @@
-# DB 백업과 복구
+# DB와 사진의 백업과 복구
 
-PostgreSQL 데이터는 `fitfolio_db_data` 볼륨에 있다. 볼륨은 컨테이너를 지워도 남지만 노트북이 고장 나거나 데이터를 잘못 지우면 함께 잃는다. 그래서 파일로 백업해 노트북 밖에도 둔다.
+PostgreSQL 데이터는 `fitfolio_db_data`, 옷 사진은 `fitfolio_photos` 볼륨에 있다. DB에는 사진의 파일 이름만 있으므로 **둘을 함께 백업**해야 한다. 볼륨은 컨테이너를 지워도 남지만 노트북이 고장 나거나 데이터를 잘못 지우면 함께 잃는다. 그래서 파일로 백업해 노트북 밖에도 둔다.
 
 명령은 DB 컨테이너(fitfolio_db_1)가 켜진 상태에서 실행한다. 백업 파일에는 개인 데이터가 있으므로 저장소에 넣지 않는다.
 
@@ -9,6 +9,7 @@ PostgreSQL 데이터는 `fitfolio_db_data` 볼륨에 있다. 볼륨은 컨테이
 ```bash
 mkdir -p ~/backups && chmod 700 ~/backups
 podman exec fitfolio_db_1 pg_dump -U fitfolio -Fc fitfolio > ~/backups/fitfolio-$(date +%F).dump
+podman volume export fitfolio_photos -o ~/backups/photos-$(date +%F).tar
 ls -lh ~/backups
 ```
 
@@ -35,6 +36,12 @@ podman exec fitfolio_db_1 psql -U fitfolio -c "SELECT count(*) FROM clothes;"
 ```
 
 `--single-transaction`을 쓰면 중간에 실패했을 때 모두 취소되어 기존 데이터가 남는다.
+
+사진은 볼륨에 다시 넣는다. 같은 이름의 파일은 덮어쓰고, 백업에 없는 파일은 지우지 않는다. 볼륨이 없으면 `podman-compose up -d`로 먼저 만든다.
+
+```bash
+podman volume import fitfolio_photos ~/backups/파일.tar
+```
 
 ## 시험 기록
 

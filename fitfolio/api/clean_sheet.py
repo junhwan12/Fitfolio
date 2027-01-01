@@ -1,6 +1,6 @@
 """시트의 '보유' 탭 CSV를 clothes 테이블에 넣을 CSV로 바꾼다.
 
-사용법: python3 db/clean_sheet.py 원본.csv > 결과.csv
+사용법: python3 api/clean_sheet.py 원본.csv > 결과.csv
 """
 
 import csv
