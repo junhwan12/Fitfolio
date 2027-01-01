@@ -16,6 +16,7 @@ Podman과 podman-compose가 필요합니다.
 
 ```bash
 cd fitfolio
+cp .env.example .env           # 처음 한 번. POSTGRES_PASSWORD를 채운다
 podman-compose up -d --build
 ```
 
@@ -27,7 +28,8 @@ http://localhost:5173 에서 확인합니다. 자세한 내용은 [`fitfolio/REA
 |---|---|
 | 화면 | React, TypeScript, Vite |
 | 개발 환경 | WSL2 Ubuntu 24.04, rootless Podman, podman-compose |
-| 다음 단계 | FastAPI, PostgreSQL |
+| 데이터베이스 | PostgreSQL 18 (화면과 연결 전) |
+| 다음 단계 | FastAPI |
 
 ## 문서
 

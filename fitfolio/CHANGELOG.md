@@ -7,6 +7,7 @@ FITFOLIO의 주요 변경 사항을 기록한다. 계획된 버전과 실제 릴
 ### 추가
 
 - 개발 서버용 Containerfile과 Compose 설정. `podman-compose up -d --build`로 실행한다.
+- 개발용 PostgreSQL. 데이터는 볼륨에 보관하며, 화면과는 아직 연결되지 않았다.
 
 ### 변경
 

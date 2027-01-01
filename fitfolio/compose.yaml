@@ -6,4 +6,13 @@ services:
       - "127.0.0.1:5173:5173"
     volumes:
       - .:/app:Z
-      - /app/node_modules
+      - web_modules:/app/node_modules
+  db:
+    image: docker.io/library/postgres:18-bookworm
+    env_file: .env
+    volumes:
+      - db_data:/var/lib/postgresql
+
+volumes:
+  db_data:
+  web_modules:

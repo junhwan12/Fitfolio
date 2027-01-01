@@ -2,6 +2,15 @@
 
 WSL2 / Podman 개발용 화면이다. fitfolio 폴더에서 실행한다.
 
+처음 한 번만 비밀번호 파일을 만든다. `.env`의 `POSTGRES_PASSWORD`에 `openssl rand -hex 16`으로 만든 값을 넣는다. `.env`는 커밋하지 않는다.
+
+```sh
+cp .env.example .env
+chmod 600 .env
+```
+
+화면과 DB를 함께 켜고 끈다.
+
 ```sh
 podman-compose up -d --build   # 켜기
 podman-compose logs web        # 로그 보기
@@ -10,12 +19,17 @@ podman-compose down            # 끄기
 
 브라우저에서 http://localhost:5173 을 연다. 코드를 고치면 바로 반영된다.
 
-`package.json`의 패키지를 바꿨다면 이전 `node_modules` 볼륨을 지우고 다시 빌드한다. `-v`는 이 Compose의 볼륨을 모두 지우므로, DB가 추가된 뒤에는 그대로 쓰지 않는다.
+`package.json`의 패키지를 바꿨다면 `node_modules` 볼륨만 지우고 다시 빌드한다.
 
 ```sh
-podman-compose down -v
+podman-compose down
+podman volume rm fitfolio_web_modules
 podman-compose up -d --build
 ```
+
+**`podman-compose down -v`는 쓰지 않는다.** DB 데이터가 있는 `fitfolio_db_data` 볼륨까지 지운다.
+
+DB에는 `podman exec -it fitfolio_db_1 psql -U fitfolio`로 접속한다. 노트북 밖은 물론 노트북에도 포트를 열지 않았다. `.env`의 비밀번호는 빈 볼륨으로 처음 켤 때만 적용되므로, 나중에 `.env`만 고쳐서는 바뀌지 않는다.
 
 Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다.
 
