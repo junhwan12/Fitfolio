@@ -232,6 +232,13 @@ function App() {
               await request<Clothes>("clothes/" + id, "PATCH", { short_name }),
             )
           }
+          onRetire={async (id, retire) =>
+            replace(
+              await request<Clothes>("clothes/" + id, "PATCH", {
+                retired_on: retire ? day() : null,
+              }),
+            )
+          }
           onPhoto={async (id, file) => {
             const next = await request<Clothes>(
               "clothes/" + id + "/photo",

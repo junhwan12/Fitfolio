@@ -1,6 +1,6 @@
 # FITFOLIO ERD
 
-지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/007_add_short_name.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
+지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/008_add_retired_on.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
 
 ```mermaid
 erDiagram
@@ -23,6 +23,7 @@ erDiagram
     text photo "원본 사진 파일 이름"
     text cutout "배경을 뺀 사진 파일 이름"
     boolean use_cutout "배경을 뺀 사진을 쓸지"
+    date retired_on "정리한 날. 입는 옷은 비어 있음"
     timestamptz created_at
   }
   outfits {
@@ -65,6 +66,7 @@ erDiagram
 ## 관계
 
 - `outfits`와 `wears`의 `_id` 열은 모두 `clothes.id`를 가리키는 외래 키다. 코디나 착용 기록에 쓰인 옷은 지울 수 없다.
+- 입지 않는 옷은 지우지 않고 `retired_on`에 날짜를 적는다. 그래서 과거 기록이 그대로 남는다.
 - `outfits`와 `wears`는 서로 연결하지 않는다. 저장한 코디를 고치거나 지워도 착용 기록은 바뀌지 않는다.
 - 상의 자리에 상의를 넣었는지 같은 종류 확인은 DB가 아니라 API가 한다.
 

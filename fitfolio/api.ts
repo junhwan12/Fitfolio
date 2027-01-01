@@ -20,6 +20,8 @@ export type Clothes = {
   /** 배경을 뺀 사진. 아직 만들지 않았으면 null */
   cutout: string | null;
   use_cutout: boolean;
+  /** 더는 입지 않기로 한 날. 입는 옷은 null */
+  retired_on: string | null;
 };
 export const nameOf = (item: Clothes) => item.short_name ?? item.name;
 // 각 자리의 clothes.id. 아직 고르지 않은 자리는 null이다

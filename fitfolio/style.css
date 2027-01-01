@@ -355,6 +355,31 @@ footer .blue {
 .sleeve button {
   flex: 1;
 }
+.closet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.closet-head button {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 14px;
+}
+.retire {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #eee;
+}
+.retire button {
+  width: 100%;
+  min-height: 44px;
+}
+.retire p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  text-align: center;
+}
 .rename {
   display: flex;
   align-items: center;
