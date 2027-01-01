@@ -145,6 +145,36 @@ main section p {
   max-width: 300px;
   margin: 0;
 }
+/* 날씨. 불러오는 동안에도 높이를 비워 두어 아래 사진이 밀리지 않게 한다 */
+.weather {
+  min-height: 48px;
+  margin: 0 0 14px;
+  word-break: keep-all;
+}
+.weather div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.weather b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+main .weather p {
+  max-width: none;
+  margin: 0;
+}
+.weather small {
+  flex: none;
+  color: #636b78;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.weather a {
+  color: inherit;
+}
 /* 고른 옷 이름. PC는 한 줄에 하나, 모바일은 사진이 밀리지 않게 이어서 쓴다 */
 .names {
   font-size: 15px;
