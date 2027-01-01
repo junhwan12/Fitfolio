@@ -10,21 +10,33 @@ const types = ["아우터", "상의", "하의", "신발", "잡화"];
 function ItemSheet({
   item,
   onSleeve,
+  onPhoto,
   onClose,
 }: {
   item: Clothes;
   onSleeve: (sleeve: Sleeve) => Promise<void>;
+  onPhoto: (file: File) => Promise<void>;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
+    picker = useRef<HTMLInputElement>(null),
     [busy, setBusy] = useState(false),
-    [failed, fail] = useState(false);
-  async function change(sleeve: Sleeve) {
-    if (busy || sleeve === item.sleeve) return;
+    [error, setError] = useState<string | null>(null);
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
-    fail(false);
-    await onSleeve(sleeve).catch(() => fail(true));
-    setBusy(false);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(
+        e instanceof TypeError || !(e instanceof Error)
+          ? "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+          : e.message,
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   useEffect(() => {
     if (!ref.current!.open) ref.current!.showModal();
@@ -55,8 +67,31 @@ function ItemSheet({
             <X />
           </button>
         </div>
+        {error && <p role="alert">{error}</p>}
         <div className="detail">
-          <Photo item={item} />
+          <div>
+            <Photo item={item} />
+            <button
+              className="gray"
+              disabled={busy}
+              onClick={() => picker.current!.click()}
+            >
+              {item.photo ? "사진 바꾸기" : "사진 넣기"}
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*"
+              hidden
+              aria-label="옷 사진 파일"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // 같은 파일을 다시 골라도 반응하게 한다
+                e.target.value = "";
+                if (file) run(() => onPhoto(file));
+              }}
+            />
+          </div>
           <dl>
             {details.map(([name, value]) => (
               <div key={name}>
@@ -77,15 +112,14 @@ function ItemSheet({
                   className={item.sleeve === sleeve ? "blue" : "gray"}
                   aria-pressed={item.sleeve === sleeve}
                   disabled={busy}
-                  onClick={() => change(sleeve)}
+                  onClick={() => {
+                    if (sleeve !== item.sleeve) run(() => onSleeve(sleeve));
+                  }}
                 >
                   {sleeve}
                 </button>
               ))}
             </div>
-            {failed && (
-              <p role="alert">소매를 바꾸지 못했어요. 다시 눌러 주세요.</p>
-            )}
           </div>
         )}
       </div>
@@ -96,9 +130,11 @@ function ItemSheet({
 export function Closet({
   clothes,
   onSleeve,
+  onPhoto,
 }: {
   clothes: Clothes[];
   onSleeve: (id: number, sleeve: Sleeve) => Promise<void>;
+  onPhoto: (id: number, file: File) => Promise<void>;
 }) {
   const [type, filter] = useState<string | null>(null),
     [openedId, open] = useState<number | null>(null);
@@ -160,6 +196,7 @@ export function Closet({
         <ItemSheet
           item={opened}
           onSleeve={(sleeve) => onSleeve(opened.id, sleeve)}
+          onPhoto={(file) => onPhoto(opened.id, file)}
           onClose={() => open(null)}
         />
       )}

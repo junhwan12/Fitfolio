@@ -1,15 +1,17 @@
+import hashlib
 import os
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 PHOTO_DIR = Path("/photos")
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 app = FastAPI(title="FITFOLIO API")
 app.mount("/api/photos", StaticFiles(directory=PHOTO_DIR, check_dir=False))
@@ -76,6 +78,30 @@ def connect():
     )
 
 
+def save_photo(photo: bytes) -> str:
+    """사진을 저장하고 파일 이름을 돌려준다. JPG나 PNG가 아니면 ValueError."""
+    if photo.startswith(b"\xff\xd8\xff"):
+        extension = "jpg"
+    elif photo.startswith(b"\x89PNG\r\n\x1a\n"):
+        extension = "png"
+    else:
+        raise ValueError("JPG나 PNG 사진만 올릴 수 있어요.")
+    # 내용으로 이름을 지어 같은 사진은 한 번만 저장한다
+    name = f"{hashlib.sha256(photo).hexdigest()[:16]}.{extension}"
+    (PHOTO_DIR / name).write_bytes(photo)
+    return name
+
+
+async def read_photo(request: Request) -> bytes:
+    """요청 본문을 읽는다. 너무 큰 파일은 다 받기 전에 멈춘다."""
+    photo = bytearray()
+    async for chunk in request.stream():
+        photo += chunk
+        if len(photo) > MAX_PHOTO_BYTES:
+            raise HTTPException(413, "사진이 너무 커요. 5MB까지 올릴 수 있어요.")
+    return bytes(photo)
+
+
 @app.get("/api/clothes")
 def list_clothes(type: ClothesType | None = None) -> list[Clothes]:
     """보유한 옷 목록. type을 주면 그 종류만 돌려준다.
@@ -106,6 +132,22 @@ def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
     if not clothes:
         raise HTTPException(404, "옷을 찾을 수 없어요.")
     return clothes
+
+
+@app.put("/api/clothes/{clothes_id}/photo")
+def change_photo(clothes_id: int, photo: Annotated[bytes, Depends(read_photo)]) -> Clothes:
+    """옷 사진을 바꾼다. 본문에 사진 파일을 그대로 보낸다. 이전 파일은 지우지 않는다."""
+    with connect() as db:
+        if not db.execute("SELECT 1 FROM clothes WHERE id = %s", [clothes_id]).fetchone():
+            raise HTTPException(404, "옷을 찾을 수 없어요.")
+        try:
+            name = save_photo(photo)
+        except ValueError as error:
+            raise HTTPException(415, str(error))
+        return db.execute(
+            f"UPDATE clothes SET photo = %s WHERE id = %s RETURNING {CLOTHES_COLUMNS}",
+            [name, clothes_id],
+        ).fetchone()
 
 
 def check_look(db, look: Look):

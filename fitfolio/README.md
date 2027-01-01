@@ -45,7 +45,7 @@ python3 api/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
 podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
 ```
 
-사진은 시트를 xlsx로 받아 옷과 연결한다. 파일은 `photos` 볼륨에, 파일 이름은 DB에 저장한다. 여러 번 실행해도 된다.
+사진은 시트를 xlsx로 받아 옷과 연결한다. 파일은 `photos` 볼륨에, 파일 이름은 DB에 저장한다. 다시 실행하면 시트에 사진이 있는 옷은 앱에서 바꾼 사진도 시트 사진으로 되돌아간다.
 
 ```sh
 podman exec -i fitfolio_api_1 python import_photos.py < ~/closet.xlsx
@@ -53,7 +53,7 @@ podman exec -i fitfolio_api_1 python import_photos.py < ~/closet.xlsx
 
 Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다. 이 파일만 열면 API가 없어 옷이 보이지 않는다.
 
-- 옷장: DB의 보유 의류를 종류별로 보고, 누르면 상세 정보를 본다. 브라우저의 /api 요청은 Vite가 API로 전달한다.
+- 옷장: DB의 보유 의류를 종류별로 보고, 누르면 상세 정보를 보고 사진이나 소매를 바꾼다. 사진을 바꿔도 이전 파일은 `photos` 볼륨에 남는다. 브라우저의 /api 요청은 Vite가 API로 전달한다.
 - 홈: 자리를 눌러 옷을 고르고 저장하거나 오늘 입기로 기록한다. 저장과 착용은 독립이다.
 - 기록: 착용 기록과 저장한 코디를 본다. 누르면 홈에서 열고, 저장한 코디는 옷을 바꿔 수정할 수 있다.
 - 코디와 착용 기록은 DB에 저장한다. 로그인이 없어 한 사람만 쓰는 것을 가정한다.

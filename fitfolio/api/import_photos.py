@@ -1,10 +1,9 @@
 """시트를 내려받은 xlsx에서 옷 사진을 꺼내 저장하고 clothes.photo에 연결한다.
 
 사용법: podman exec -i fitfolio_api_1 python import_photos.py < ~/closet.xlsx
-여러 번 실행해도 결과가 같다.
+여러 번 실행해도 결과가 같다. 앱에서 바꾼 사진도 시트 사진으로 되돌아간다.
 """
 
-import hashlib
 import io
 import re
 import sys
@@ -13,7 +12,7 @@ from pathlib import PurePosixPath
 from xml.etree import ElementTree
 
 from clean_sheet import TABLES, clean, read_items
-from main import PHOTO_DIR, connect
+from main import PHOTO_DIR, connect, save_photo
 
 SHEET = "보유"
 MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -86,19 +85,6 @@ def read_photos(book, sheet_path, starts):
     return photos
 
 
-def save(photo):
-    if photo.startswith(b"\xff\xd8\xff"):
-        extension = "jpg"
-    elif photo.startswith(b"\x89PNG\r\n\x1a\n"):
-        extension = "png"
-    else:
-        sys.exit("JPG나 PNG가 아닌 사진이 있습니다.")
-    # 내용으로 이름을 지어 같은 사진은 한 번만 저장한다
-    name = f"{hashlib.sha256(photo).hexdigest()[:16]}.{extension}"
-    (PHOTO_DIR / name).write_bytes(photo)
-    return name
-
-
 def main():
     if not PHOTO_DIR.is_mount():
         sys.exit(f"{PHOTO_DIR}에 볼륨이 연결되지 않았습니다. compose.yaml을 확인하세요.")
@@ -121,7 +107,7 @@ def main():
     with connect() as db:
         for line, table, item in items:
             photo = photos.get((line, table))
-            name = save(photo) if photo else None
+            name = save_photo(photo) if photo else None
             # xlsx의 가격은 반올림 전 값이라 CSV와 다를 수 있어 비교하지 않는다
             for clothes in clean(line, table, item | {"가격": ""}):
                 label = f"{clothes[4]} ({clothes[3]})"

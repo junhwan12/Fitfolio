@@ -53,14 +53,16 @@ export function wearItem(look: Look, key: keyof Look, id: number | null): Look {
 export async function request<T>(
   path: string,
   method = "GET",
-  body?: object,
+  body?: object | Blob,
   signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch("/api/" + path, {
     method,
     signal,
-    headers: body && { "content-type": "application/json" },
-    body: body && JSON.stringify(body),
+    headers: body && {
+      "content-type": body instanceof Blob ? body.type : "application/json",
+    },
+    body: body instanceof Blob ? body : body && JSON.stringify(body),
   });
   if (!response.ok) {
     const detail = (await response.json().catch(() => null))?.detail;
@@ -71,4 +73,28 @@ export async function request<T>(
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();
+}
+
+// 사진을 긴 변 1200px 이하의 JPG로 바꾼다. 다시 그리면서 촬영 위치 같은 숨은 정보도 빠진다
+export async function shrinkPhoto(file: File): Promise<Blob> {
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error("이 사진은 열 수 없어요. JPG나 PNG로 바꿔서 올려 주세요.");
+  });
+  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const draw = canvas.getContext("2d")!;
+  draw.fillStyle = "white"; // JPG에는 투명이 없어 그대로 두면 검게 나온다
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error("사진을 바꾸지 못했어요.")),
+      "image/jpeg",
+      0.88,
+    ),
+  );
 }
