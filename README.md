@@ -37,6 +37,7 @@ http://localhost:5173 에서 확인합니다. 자세한 내용은 [`fitfolio/REA
 - [변경 기록](fitfolio/CHANGELOG.md)
 - [테스트 기록](docs/fitfolio/test-results.md)
 - [장애 기록](docs/fitfolio/troubleshooting/)
+- [DB 백업과 복구](docs/fitfolio/operations/backup-restore.md)
 
 화면 코드와 문서 초안은 AI 도구의 도움을 받아 작성하고, 컨테이너 설정과 실행, Git 작업은 직접 합니다.
 
