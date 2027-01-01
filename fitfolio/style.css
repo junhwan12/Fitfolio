@@ -141,6 +141,21 @@ main section p {
   max-width: 300px;
   margin: 0;
 }
+/* 고른 옷 이름. PC는 한 줄에 하나, 모바일은 사진이 밀리지 않게 이어서 쓴다 */
+.names {
+  font-size: 15px;
+}
+.names li {
+  display: flex;
+  gap: 16px;
+  padding: 5px 0;
+  word-break: keep-all;
+}
+.names span {
+  flex: none;
+  width: 80px;
+  color: #636b78;
+}
 main footer {
   align-self: start;
   flex-wrap: wrap;
@@ -255,7 +270,16 @@ footer .blue {
 .items b,
 .items button > span:last-child {
   display: block;
-  margin-top: 6px;
+  margin-top: 4px;
+}
+.items b {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  font-weight: 600;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .items button > span:last-child {
   color: #636b78;
@@ -326,6 +350,34 @@ footer .blue {
 }
 .sleeve button {
   flex: 1;
+}
+.rename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: #636b78;
+  font-size: 14px;
+}
+.rename label {
+  flex: none;
+}
+.rename input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px; /* 이보다 작으면 iPhone이 화면을 확대한다 */
+  color: #151619;
+  background: #f4f5f8;
+  border: 0;
+  border-radius: 14px;
+}
+.rename button {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 16px;
 }
 .detail {
   display: grid;
@@ -457,6 +509,25 @@ footer .blue {
   }
   main section p {
     max-width: none;
+  }
+  .names {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 6px 0 12px;
+    color: #636b78;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .names li {
+    display: block;
+    padding: 0;
+  }
+  .names li:not(:last-child)::after {
+    content: "·";
+    margin: 0 6px;
+  }
+  .names span {
+    display: none;
   }
   h1 {
     font-size: 27px;

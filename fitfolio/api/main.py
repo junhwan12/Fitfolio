@@ -8,7 +8,7 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 PHOTO_DIR = Path("/photos")
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
@@ -18,7 +18,11 @@ app.mount("/api/photos", StaticFiles(directory=PHOTO_DIR, check_dir=False))
 
 ClothesType = Literal["아우터", "상의", "하의", "신발", "잡화"]
 Sleeve = Literal["민소매", "반팔", "긴팔"]
-CLOTHES_COLUMNS = "id, type, category, fit, color, name, brand, size, price, photo, sleeve, cutout, use_cutout"
+ShortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+CLOTHES_COLUMNS = """
+    id, type, category, fit, color, name, short_name, code, brand, size, price,
+    photo, sleeve, cutout, use_cutout
+"""
 
 
 class Clothes(BaseModel):
@@ -28,6 +32,8 @@ class Clothes(BaseModel):
     fit: str | None
     color: str
     name: str
+    short_name: str | None
+    code: str | None
     brand: str | None
     size: str | None
     price: int | None
@@ -42,6 +48,7 @@ class ClothesChange(BaseModel):
 
     sleeve: Sleeve | None = None
     use_cutout: bool = True
+    short_name: ShortName | None = None
 
 
 class Look(BaseModel):
@@ -128,7 +135,7 @@ def list_clothes(type: ClothesType | None = None) -> list[Clothes]:
 
 @app.patch("/api/clothes/{clothes_id}")
 def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
-    """소매와 배경 제거 여부를 고친다."""
+    """소매, 배경 제거 여부, 화면에 보이는 이름을 고친다."""
     values = change.model_dump(exclude_unset=True)
     if not values:
         raise HTTPException(422, "바꿀 내용이 없어요.")

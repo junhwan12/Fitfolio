@@ -1,4 +1,4 @@
-import { slots, type Clothes, type Look, type Outfit, type Wear } from "./api";
+import { nameOf, slots, type Clothes, type Look, type Outfit, type Wear } from "./api";
 import { Photo } from "./Photo";
 
 function Row({
@@ -15,7 +15,7 @@ function Row({
   const items = slots.flatMap(
     ({ key }) => clothes.find((x) => x.id === look[key]) ?? [],
   );
-  const names = items.map((x) => x.name).join(" · ");
+  const names = items.map(nameOf).join(" · ");
   return (
     <li>
       <button className="row" onClick={onOpen}>
