@@ -1,37 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import type { Clothes } from "./api";
+import { Photo } from "./Photo";
 
-type Clothes = {
-  id: number;
-  type: string;
-  category: string;
-  fit: string | null;
-  color: string;
-  name: string;
-  brand: string | null;
-  size: string | null;
-  price: number | null;
-  photo: string | null;
-};
 const types = ["아우터", "상의", "하의", "신발", "잡화"];
-
-function Photo({ item }: { item: Clothes }) {
-  const [failed, fail] = useState(false);
-  return (
-    <span className="photo">
-      {item.photo && !failed ? (
-        <img
-          src={"/api/photos/" + item.photo}
-          alt=""
-          loading="lazy"
-          onError={() => fail(true)}
-        />
-      ) : (
-        <span>{failed ? "사진을 불러오지 못했어요" : "사진 없음"}</span>
-      )}
-    </span>
-  );
-}
 
 // 열릴 때만 렌더링한다. 닫히면 부모가 제거한다
 function ItemSheet({ item, onClose }: { item: Clothes; onClose: () => void }) {
@@ -82,45 +54,16 @@ function ItemSheet({ item, onClose }: { item: Clothes; onClose: () => void }) {
   );
 }
 
-export function Closet() {
-  const [items, setItems] = useState<Clothes[] | null>(null),
-    [failed, fail] = useState(false),
-    [attempt, retry] = useState(0),
-    [type, filter] = useState<string | null>(null),
+export function Closet({ clothes }: { clothes: Clothes[] }) {
+  const [type, filter] = useState<string | null>(null),
     [opened, open] = useState<Clothes | null>(null);
-  useEffect(() => {
-    const request = new AbortController();
-    fail(false);
-    fetch("/api/clothes", { signal: request.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.json();
-      })
-      .then(setItems)
-      .catch(() => {
-        if (!request.signal.aborted) fail(true);
-      });
-    return () => request.abort();
-  }, [attempt]);
-
-  const count = (t: string) => items!.filter((x) => x.type === t).length;
-  const shown = items?.filter((x) => !type || x.type === type);
+  const of = (t: string | null) =>
+    t ? clothes.filter((x) => x.type === t) : clothes;
+  const shown = of(type);
   return (
     <article className="closet">
       <h1>내 옷장</h1>
-      {failed ? (
-        <div role="alert">
-          <p>
-            옷 목록을 불러오지 못했어요. API와 DB 컨테이너가 켜져 있는지 확인해
-            주세요.
-          </p>
-          <button className="gray" onClick={() => retry(attempt + 1)}>
-            다시 시도
-          </button>
-        </div>
-      ) : !shown ? (
-        <p role="status">옷을 불러오는 중이에요.</p>
-      ) : !items!.length ? (
+      {!clothes.length ? (
         <p>아직 등록한 옷이 없어요.</p>
       ) : (
         <>
@@ -132,12 +75,12 @@ export function Closet() {
                 aria-pressed={type === t}
                 onClick={() => filter(t)}
               >
-                {t ?? "전체"} {t ? count(t) : items!.length}
+                {t ?? "전체"} {of(t).length}
               </button>
             ))}
           </div>
           {shown.length === 0 && <p>이 종류의 옷이 없어요.</p>}
-          <ul>
+          <ul className="items">
             {shown.map((item) => (
               <li key={item.id}>
                 <button

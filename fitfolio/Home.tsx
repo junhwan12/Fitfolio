@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState } from "react";
+import { Bookmark, Check, Plus, X } from "lucide-react";
+import { isComplete, slots, type Clothes, type Look } from "./api";
+import { Photo } from "./Photo";
+
+// 옷 고르기 창. 모바일은 하단, PC는 가운데에 뜬다. slot이 -1이면 닫힌다
+function PickerSheet({
+  slot,
+  look,
+  clothes,
+  onPick,
+  onClose,
+}: {
+  slot: number;
+  look: Look;
+  clothes: Clothes[];
+  onPick: (slot: number, id: number | null) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  // 닫히는 동안에도 마지막 자리를 보여준다
+  const [shown, show] = useState(Math.max(slot, 0));
+  if (slot >= 0 && slot !== shown) show(slot);
+  useEffect(() => {
+    const sheet = ref.current!;
+    if (slot >= 0 && !sheet.open) {
+      // 닫힐 때 브라우저가 이 버튼으로 포커스를 돌려준다
+      document.getElementById("slot-" + slot)?.focus({ preventScroll: true });
+      sheet.showModal();
+      sheet.scrollTop = 0;
+    } else if (slot < 0 && sheet.open) sheet.close();
+  }, [slot]);
+  const { key, type } = slots[shown];
+  const items = clothes.filter((x) => x.type === type);
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby="sheet-title"
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div>
+        <div className="sheet-head">
+          <h2 id="sheet-title">{type} 고르기</h2>
+          <button aria-label="닫기" onClick={onClose}>
+            <X />
+          </button>
+        </div>
+        {key === "outer_id" && look.outer_id !== null && (
+          <button className="gray none" onClick={() => onPick(shown, null)}>
+            아우터 없이 입기
+          </button>
+        )}
+        {items.length === 0 && <p>등록한 {type}가 없어요.</p>}
+        <ul className="items">
+          {items.map((item) => (
+            <li key={item.id}>
+              <button
+                className={look[key] === item.id ? "picked" : ""}
+                aria-current={look[key] === item.id}
+                onClick={() => onPick(shown, item.id)}
+              >
+                <Photo item={item} />
+                <b>{item.name}</b>
+                <span>{item.color}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </dialog>
+  );
+}
+
+export function Home({
+  clothes,
+  look,
+  today,
+  worn,
+  saved,
+  editing,
+  busy,
+  onPick,
+  onWear,
+  onSave,
+  onChange,
+  onRemove,
+}: {
+  clothes: Clothes[];
+  look: Look;
+  today: string;
+  worn: boolean;
+  saved: boolean;
+  /** 저장한 코디를 불러와 옷을 바꾼 상태 */
+  editing: boolean;
+  busy: boolean;
+  onPick: (slot: number, id: number | null) => void;
+  onWear: () => void;
+  onSave: () => void;
+  onChange: () => void;
+  onRemove: () => void;
+}) {
+  const [slot, pick] = useState(-1);
+  const items = slots.map(({ key }) =>
+    clothes.find((x) => x.id === look[key]),
+  );
+  const ready = isComplete(look);
+  return (
+    <main>
+      <section>
+        <time dateTime={today}>
+          {new Date(today + "T00:00").toLocaleDateString("ko-KR", {
+            month: "long",
+            day: "numeric",
+            weekday: "long",
+          })}
+        </time>
+        <h1>오늘의 코디</h1>
+        <p aria-live="polite">
+          {ready
+            ? items.flatMap((x) => (x ? [x.name] : [])).join(" · ")
+            : "상의, 하의, 신발을 고르면 입거나 저장할 수 있어요."}
+        </p>
+      </section>
+      <div className="look">
+        {slots.map(({ key, type }, s) => {
+          const item = items[s];
+          return (
+            <button
+              key={key}
+              id={"slot-" + s}
+              className={item ? "" : "empty"}
+              aria-haspopup="dialog"
+              aria-label={item ? `${type} ${item.name} 바꾸기` : `${type} 고르기`}
+              onClick={() => pick(s)}
+            >
+              {item ? (
+                <Photo item={item} />
+              ) : (
+                <span>
+                  <Plus aria-hidden="true" />
+                  {type}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <footer>
+        <button className="blue" disabled={!ready || busy} onClick={onWear}>
+          {worn && <Check aria-hidden="true" />}
+          {worn ? "착용 취소" : "오늘 입기"}
+        </button>
+        {editing && (
+          <button
+            className="gray"
+            disabled={!ready || busy}
+            onClick={onChange}
+          >
+            수정 저장
+          </button>
+        )}
+        <button
+          className="gray"
+          aria-pressed={saved}
+          disabled={!ready || busy}
+          onClick={saved ? onRemove : onSave}
+        >
+          <Bookmark
+            aria-hidden="true"
+            fill={saved ? "currentColor" : "none"}
+          />
+          {saved ? "저장됨" : editing ? "새로 저장" : "저장"}
+        </button>
+      </footer>
+      <PickerSheet
+        slot={slot}
+        look={look}
+        clothes={clothes}
+        onPick={(s, id) => {
+          onPick(s, id);
+          pick(-1);
+        }}
+        onClose={() => pick(-1)}
+      />
+    </main>
+  );
+}
