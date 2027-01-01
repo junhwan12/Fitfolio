@@ -5,6 +5,7 @@ import {
   emptyLook,
   request,
   sameLook,
+  shrinkPhoto,
   slots,
   wearItem,
   type Clothes,
@@ -100,6 +101,8 @@ function App() {
       // 저장하지 못하면 새로고침할 때 고르던 코디만 사라진다
     }
   }
+  const replace = (next: Clothes) =>
+    setClothes((all) => all!.map((x) => (x.id === next.id ? next : x)));
   // 서버가 성공이라고 답한 뒤에만 화면을 바꾼다
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -200,12 +203,20 @@ function App() {
       ) : page === "closet" ? (
         <Closet
           clothes={clothes}
-          onSleeve={async (id, sleeve) => {
-            const next = await request<Clothes>("clothes/" + id, "PATCH", {
-              sleeve,
-            });
-            setClothes((all) => all!.map((x) => (x.id === id ? next : x)));
-          }}
+          onSleeve={async (id, sleeve) =>
+            replace(
+              await request<Clothes>("clothes/" + id, "PATCH", { sleeve }),
+            )
+          }
+          onPhoto={async (id, file) =>
+            replace(
+              await request<Clothes>(
+                "clothes/" + id + "/photo",
+                "PUT",
+                await shrinkPhoto(file),
+              ),
+            )
+          }
         />
       ) : page === "records" ? (
         <Records

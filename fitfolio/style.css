@@ -321,6 +321,11 @@ footer .blue {
   align-items: start;
   margin-top: 12px;
 }
+.detail button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+}
 .detail dl {
   margin: 0;
   font-size: 14px;
