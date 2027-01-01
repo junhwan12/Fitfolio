@@ -33,7 +33,10 @@ function PickerSheet({
   const { key, type, name } = slots[shown];
   // 바깥에 입은 아우터는 안쪽 자리에서 고를 수 없다
   const items = clothes.filter(
-    (x) => x.type === type && !(key === "inner_id" && x.id === look.outer_id),
+    (x) =>
+      x.type === type &&
+      !x.retired_on &&
+      !(key === "inner_id" && x.id === look.outer_id),
   );
   return (
     <dialog
@@ -118,7 +121,10 @@ export function Home({
   const items = slots.map(({ key }) =>
     clothes.find((x) => x.id === look[key]),
   );
-  const ready = isComplete(look);
+  // 정리한 옷은 예전 기록을 열었을 때 보이지만 새로 입거나 저장할 수는 없다
+  const retired = items.filter((x) => x?.retired_on);
+  const complete = isComplete(look);
+  const ready = complete && !retired.length;
   return (
     <main>
       <section>
@@ -131,7 +137,7 @@ export function Home({
         </time>
         <h1>오늘의 코디</h1>
         <div aria-live="polite">
-          {ready ? (
+          {complete ? (
             <ul className="names">
               {slots.map(({ key, name }, s) => {
                 const item = items[s];
@@ -147,6 +153,12 @@ export function Home({
             </ul>
           ) : (
             <p>상의, 하의, 신발을 고르면 입거나 저장할 수 있어요.</p>
+          )}
+          {retired.length > 0 && (
+            <p>
+              정리한 옷이 있어요: {retired.map((x) => nameOf(x!)).join(", ")}.
+              다른 옷으로 바꾸면 입거나 저장할 수 있어요.
+            </p>
           )}
         </div>
       </section>
@@ -177,7 +189,11 @@ export function Home({
         })}
       </div>
       <footer>
-        <button className="blue" disabled={!ready || busy} onClick={onWear}>
+        <button
+          className="blue"
+          disabled={!(ready || worn) || busy}
+          onClick={onWear}
+        >
           {worn && <Check aria-hidden="true" />}
           {worn ? "착용 취소" : "오늘 입기"}
         </button>
@@ -193,7 +209,7 @@ export function Home({
         <button
           className="gray"
           aria-pressed={saved}
-          disabled={!ready || busy}
+          disabled={!(ready || saved) || busy}
           onClick={saved ? onRemove : onSave}
         >
           <Bookmark

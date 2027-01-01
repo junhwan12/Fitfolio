@@ -21,7 +21,7 @@ Sleeve = Literal["민소매", "반팔", "긴팔"]
 ShortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 CLOTHES_COLUMNS = """
     id, type, category, fit, color, name, short_name, code, brand, size, price,
-    photo, sleeve, cutout, use_cutout
+    photo, sleeve, cutout, use_cutout, retired_on
 """
 
 
@@ -41,6 +41,7 @@ class Clothes(BaseModel):
     sleeve: Sleeve | None
     cutout: str | None
     use_cutout: bool
+    retired_on: date | None
 
 
 class ClothesChange(BaseModel):
@@ -49,6 +50,7 @@ class ClothesChange(BaseModel):
     sleeve: Sleeve | None = None
     use_cutout: bool = True
     short_name: ShortName | None = None
+    retired_on: date | None = None
 
 
 class Look(BaseModel):
@@ -135,7 +137,10 @@ def list_clothes(type: ClothesType | None = None) -> list[Clothes]:
 
 @app.patch("/api/clothes/{clothes_id}")
 def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
-    """소매, 배경 제거 여부, 화면에 보이는 이름을 고친다."""
+    """소매, 배경 제거 여부, 화면에 보이는 이름, 정리한 날을 고친다.
+
+    옷을 정리하면 지우지 않고 날짜만 적는다. null을 보내면 옷장으로 되돌린다.
+    """
     values = change.model_dump(exclude_unset=True)
     if not values:
         raise HTTPException(422, "바꿀 내용이 없어요.")

@@ -13,6 +13,7 @@ function ItemSheet({
   onPhoto,
   onCutout,
   onRename,
+  onRetire,
   onClose,
 }: {
   item: Clothes;
@@ -20,6 +21,7 @@ function ItemSheet({
   onPhoto: (file: File) => Promise<void>;
   onCutout: (use: boolean) => Promise<void>;
   onRename: (name: string) => Promise<void>;
+  onRetire: (retire: boolean) => Promise<void>;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
@@ -58,6 +60,7 @@ function ItemSheet({
     ["색상", item.color],
     ["사이즈", item.size],
     ["가격", item.price === null ? null : item.price.toLocaleString() + "원"],
+    ...(item.retired_on ? [["정리한 날", item.retired_on.split("-").join(".")]] : []),
   ];
   return (
     <dialog
@@ -161,29 +164,49 @@ function ItemSheet({
             </div>
           </div>
         )}
+        <div className="retire">
+          <button
+            className="gray"
+            disabled={busy}
+            onClick={() => run(() => onRetire(!item.retired_on))}
+          >
+            {item.retired_on ? "옷장으로 되돌리기" : "옷 정리하기"}
+          </button>
+          <p>
+            {item.retired_on
+              ? "되돌리면 옷장과 고르기 창에 다시 보여요."
+              : "옷장과 고르기 창에서 숨겨요. 입은 기록은 남아요."}
+          </p>
+        </div>
       </div>
     </dialog>
   );
 }
 
 export function Closet({
-  clothes,
+  clothes: all,
   onSleeve,
   onPhoto,
   onCutout,
   onRename,
+  onRetire,
 }: {
   clothes: Clothes[];
   onSleeve: (id: number, sleeve: Sleeve) => Promise<void>;
   onPhoto: (id: number, file: File) => Promise<void>;
   onCutout: (id: number, use: boolean) => Promise<void>;
   onRename: (id: number, name: string) => Promise<void>;
+  onRetire: (id: number, retire: boolean) => Promise<void>;
 }) {
   const [type, filter] = useState<string | null>(null),
-    [openedId, open] = useState<number | null>(null);
+    [openedId, open] = useState<number | null>(null),
+    [retired, showRetired] = useState(false);
+  const clothes = all.filter((x) => !!x.retired_on === retired);
+  const retiredCount = all.filter((x) => x.retired_on).length;
   const of = (t: string | null) =>
     t ? clothes.filter((x) => x.type === t) : clothes;
-  const opened = clothes.find((x) => x.id === openedId);
+  // 창을 연 채 정리해도 바로 되돌릴 수 있게 전체에서 찾는다
+  const opened = all.find((x) => x.id === openedId);
   const list = (shown: Clothes[]) => (
     <ul className="items">
       {shown.map((item) => (
@@ -206,11 +229,24 @@ export function Closet({
   );
   return (
     <article className="closet">
-      <h1>
-        내 옷장 <small>{clothes.length}</small>
-      </h1>
+      <div className="closet-head">
+        <h1>
+          {retired ? "정리한 옷" : "내 옷장"} <small>{clothes.length}</small>
+        </h1>
+        {(retired || retiredCount > 0) && (
+          <button
+            className="gray"
+            onClick={() => {
+              showRetired(!retired);
+              filter(null);
+            }}
+          >
+            {retired ? "옷장 보기" : `정리한 옷 ${retiredCount}`}
+          </button>
+        )}
+      </div>
       {!clothes.length ? (
-        <p>아직 등록한 옷이 없어요.</p>
+        <p>{retired ? "정리한 옷이 없어요." : "옷장에 옷이 없어요."}</p>
       ) : (
         <>
           <div className="filters types" role="group" aria-label="종류">
@@ -242,6 +278,7 @@ export function Closet({
           onPhoto={(file) => onPhoto(opened.id, file)}
           onCutout={(use) => onCutout(opened.id, use)}
           onRename={(name) => onRename(opened.id, name)}
+          onRetire={(retire) => onRetire(opened.id, retire)}
           onClose={() => open(null)}
         />
       )}
