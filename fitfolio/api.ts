@@ -12,6 +12,9 @@ export type Clothes = {
   price: number | null;
   photo: string | null;
   sleeve: Sleeve | null;
+  /** 배경을 뺀 사진. 아직 만들지 않았으면 null */
+  cutout: string | null;
+  use_cutout: boolean;
 };
 // 각 자리의 clothes.id. 아직 고르지 않은 자리는 null이다
 export type Look = Record<(typeof slots)[number]["key"], number | null>;

@@ -121,6 +121,12 @@ nav svg {
   object-fit: contain;
   mix-blend-mode: multiply; /* 흰 배경 사진이 회색 칸에 자연스럽게 섞인다 */
 }
+/* 배경을 뺀 사진. 섞으면 흰 옷이 사라지므로 그대로 두고 옅은 그림자로 윤곽을 살린다 */
+.cutout img {
+  padding: 7%;
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 1px 2px rgb(21 22 25 / 0.18));
+}
 /* 홈 */
 main {
   display: grid;
@@ -175,6 +181,13 @@ footer .blue {
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
+}
+.look .cutout {
+  overflow: visible;
+  background: none;
+}
+.look .cutout img {
+  padding: 0;
 }
 .look .outer {
   grid-area: 1/1/11/2;

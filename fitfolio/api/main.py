@@ -18,7 +18,7 @@ app.mount("/api/photos", StaticFiles(directory=PHOTO_DIR, check_dir=False))
 
 ClothesType = Literal["아우터", "상의", "하의", "신발", "잡화"]
 Sleeve = Literal["민소매", "반팔", "긴팔"]
-CLOTHES_COLUMNS = "id, type, category, fit, color, name, brand, size, price, photo, sleeve"
+CLOTHES_COLUMNS = "id, type, category, fit, color, name, brand, size, price, photo, sleeve, cutout, use_cutout"
 
 
 class Clothes(BaseModel):
@@ -33,10 +33,15 @@ class Clothes(BaseModel):
     price: int | None
     photo: str | None
     sleeve: Sleeve | None
+    cutout: str | None
+    use_cutout: bool
 
 
 class ClothesChange(BaseModel):
-    sleeve: Sleeve | None
+    """보낸 항목만 고친다."""
+
+    sleeve: Sleeve | None = None
+    use_cutout: bool = True
 
 
 class Look(BaseModel):
@@ -123,11 +128,16 @@ def list_clothes(type: ClothesType | None = None) -> list[Clothes]:
 
 @app.patch("/api/clothes/{clothes_id}")
 def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
-    """옷 정보를 고친다. 지금은 소매만 고칠 수 있다."""
+    """소매와 배경 제거 여부를 고친다."""
+    values = change.model_dump(exclude_unset=True)
+    if not values:
+        raise HTTPException(422, "바꿀 내용이 없어요.")
+    # 열 이름은 ClothesChange에 정해 둔 것만 들어온다
+    columns = ", ".join(f"{name} = %({name})s" for name in values)
     with connect() as db:
         clothes = db.execute(
-            f"UPDATE clothes SET sleeve = %s WHERE id = %s RETURNING {CLOTHES_COLUMNS}",
-            [change.sleeve, clothes_id],
+            f"UPDATE clothes SET {columns} WHERE id = %(id)s RETURNING {CLOTHES_COLUMNS}",
+            values | {"id": clothes_id},
         ).fetchone()
     if not clothes:
         raise HTTPException(404, "옷을 찾을 수 없어요.")
@@ -136,7 +146,10 @@ def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
 
 @app.put("/api/clothes/{clothes_id}/photo")
 def change_photo(clothes_id: int, photo: Annotated[bytes, Depends(read_photo)]) -> Clothes:
-    """옷 사진을 바꾼다. 본문에 사진 파일을 그대로 보낸다. 이전 파일은 지우지 않는다."""
+    """옷 사진을 바꾼다. 본문에 사진 파일을 그대로 보낸다. 이전 파일은 지우지 않는다.
+
+    배경을 뺀 사진은 이전 사진의 것이므로 연결을 끊는다.
+    """
     with connect() as db:
         if not db.execute("SELECT 1 FROM clothes WHERE id = %s", [clothes_id]).fetchone():
             raise HTTPException(404, "옷을 찾을 수 없어요.")
@@ -145,7 +158,10 @@ def change_photo(clothes_id: int, photo: Annotated[bytes, Depends(read_photo)]) 
         except ValueError as error:
             raise HTTPException(415, str(error))
         return db.execute(
-            f"UPDATE clothes SET photo = %s WHERE id = %s RETURNING {CLOTHES_COLUMNS}",
+            f"""
+            UPDATE clothes SET photo = %s, cutout = NULL, use_cutout = true
+            WHERE id = %s RETURNING {CLOTHES_COLUMNS}
+            """,
             [name, clothes_id],
         ).fetchone()
 

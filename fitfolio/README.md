@@ -9,7 +9,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-화면, API, DB를 함께 켜고 끈다.
+화면, API, DB, 배경 빼기를 함께 켜고 끈다.
 
 ```sh
 podman-compose up -d --build   # 켜기
@@ -41,6 +41,7 @@ podman exec -i fitfolio_db_1 psql -U fitfolio < db/002_add_photo.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/003_outfits.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/004_add_sleeve.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/005_add_inner.sql
+podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/006_add_cutout.sql
 python3 api/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
 podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
 ```
@@ -50,6 +51,16 @@ podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, 
 ```sh
 podman exec -i fitfolio_api_1 python import_photos.py < ~/closet.xlsx
 ```
+
+### 사진 배경 빼기
+
+앱과 함께 켜지는 `cutout` 서비스가 새 사진을 찾아 몇 초 안에 배경을 뺀다. 따로 실행할 명령은 없다. 사진은 이 컴퓨터에서만 처리하고 밖으로 보내지 않는다. 처음 빌드할 때 모델까지 받아 이미지가 약 850MB다.
+
+```sh
+podman-compose logs cutout   # 처리 기록 보기
+```
+
+원본은 그대로 두고 배경을 뺀 파일을 따로 만든다. 흰 옷처럼 옷까지 지워질 것 같은 사진은 건너뛰고 원본을 쓴다. 결과가 어색한 옷은 옷장의 옷 상세에서 "원본 쓰기"를 누른다. 이 서비스가 꺼져 있어도 앱은 원본 사진으로 동작한다.
 
 Node 24 환경에서는 npm ci 후 npm run build로 독립 실행형 dist/index.html을 만든다. 이 파일만 열면 API가 없어 옷이 보이지 않는다.
 

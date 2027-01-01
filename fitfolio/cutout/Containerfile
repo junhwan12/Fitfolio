@@ -1,0 +1,8 @@
+FROM docker.io/library/python:3.13-slim-bookworm
+WORKDIR /app
+ENV REMBG_HOME=/models
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+RUN python -c "from rembg import new_session; new_session('u2net')"
+COPY cutout.py ./
+CMD ["python", "cutout.py"]
