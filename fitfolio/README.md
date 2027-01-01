@@ -9,7 +9,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-화면과 DB를 함께 켜고 끈다.
+화면, API, DB를 함께 켜고 끈다.
 
 ```sh
 podman-compose up -d --build   # 켜기
@@ -17,7 +17,7 @@ podman-compose logs web        # 로그 보기
 podman-compose down            # 끄기
 ```
 
-브라우저에서 http://localhost:5173 을 연다. 코드를 고치면 바로 반영된다.
+브라우저에서 http://localhost:5173 을 연다. API는 http://localhost:8000/docs 에서 확인한다. 코드를 고치면 바로 반영된다. `api/requirements.txt`를 바꾸면 다시 빌드한다.
 
 `package.json`의 패키지를 바꿨다면 `node_modules` 볼륨만 지우고 다시 빌드한다.
 

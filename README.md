@@ -28,8 +28,8 @@ http://localhost:5173 에서 확인합니다. 자세한 내용은 [`fitfolio/REA
 |---|---|
 | 화면 | React, TypeScript, Vite |
 | 개발 환경 | WSL2 Ubuntu 24.04, rootless Podman, podman-compose |
-| 데이터베이스 | PostgreSQL 18 (화면과 연결 전) |
-| 다음 단계 | FastAPI |
+| 백엔드 | Python, FastAPI (화면과 연결 전) |
+| 데이터베이스 | PostgreSQL 18 |
 
 ## 문서
 
