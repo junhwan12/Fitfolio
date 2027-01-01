@@ -376,13 +376,13 @@ footer .blue {
   background: #edf3ff;
   color: #05f;
 }
-.sleeve .filters {
+.choice {
   align-items: center;
   margin: 14px 0 0;
   color: #636b78;
   font-size: 14px;
 }
-.sleeve button {
+.choice button {
   flex: 1;
 }
 .closet-head {
@@ -440,7 +440,7 @@ footer .blue {
 }
 .detail {
   display: grid;
-  grid-template-columns: 2fr 3fr;
+  grid-template-columns: 2fr minmax(0, 3fr);
   gap: 18px;
   align-items: start;
   margin-top: 12px;
@@ -470,6 +470,7 @@ footer .blue {
   font-weight: 600;
   text-align: right;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .records h2 {
   margin: 36px 0 8px;

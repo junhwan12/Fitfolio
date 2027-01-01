@@ -21,10 +21,11 @@ app.mount("/api/photos", StaticFiles(directory=PHOTO_DIR, check_dir=False))
 
 ClothesType = Literal["아우터", "상의", "하의", "신발", "잡화"]
 Sleeve = Literal["민소매", "반팔", "긴팔"]
+Warmth = Literal[1, 2, 3]  # 얇음, 보통, 두꺼움
 ShortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 CLOTHES_COLUMNS = """
     id, type, category, fit, color, name, short_name, code, brand, size, price,
-    photo, sleeve, cutout, use_cutout, retired_on
+    photo, sleeve, warmth, cutout, use_cutout, retired_on
 """
 
 
@@ -42,6 +43,7 @@ class Clothes(BaseModel):
     price: int | None
     photo: str | None
     sleeve: Sleeve | None
+    warmth: Warmth | None
     cutout: str | None
     use_cutout: bool
     retired_on: date | None
@@ -51,6 +53,7 @@ class ClothesChange(BaseModel):
     """보낸 항목만 고친다."""
 
     sleeve: Sleeve | None = None
+    warmth: Warmth | None = None
     use_cutout: bool = True
     short_name: ShortName | None = None
     retired_on: date | None = None
@@ -143,7 +146,7 @@ def list_clothes(type: ClothesType | None = None) -> list[Clothes]:
 
 @app.patch("/api/clothes/{clothes_id}")
 def change_clothes(clothes_id: int, change: ClothesChange) -> Clothes:
-    """소매, 배경 제거 여부, 화면에 보이는 이름, 정리한 날을 고친다.
+    """소매, 두께, 배경 제거 여부, 화면에 보이는 이름, 정리한 날을 고친다.
 
     옷을 정리하면 지우지 않고 날짜만 적는다. null을 보내면 옷장으로 되돌린다.
     """

@@ -46,6 +46,7 @@ podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_S
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/008_add_retired_on.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/009_wear_items.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/010_slot_key.sql
+podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/011_add_warmth.sql
 python3 api/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
 podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
 ```
@@ -68,7 +69,7 @@ podman-compose logs cutout   # 처리 기록 보기
 
 `podman exec fitfolio_web_1 npm run build`로 배포용 파일을 `dist`에 만든다. 글꼴과 화면 코드를 나눠 두어 브라우저가 필요한 것만 받는다. 아직 배포에는 쓰지 않는다.
 
-- 옷장: DB의 보유 의류를 종류별로 보고, 누르면 상품명, 품번 같은 상세 정보를 보고 사진, 소매, 이름을 바꾼다. 사진을 바꿔도 이전 파일은 `photos` 볼륨에 남는다. 브라우저의 /api 요청은 Vite가 API로 전달한다.
+- 옷장: DB의 보유 의류를 종류별로 보고, 누르면 상품명, 품번 같은 상세 정보를 보고 사진, 소매, 두께, 이름을 바꾼다. 사진을 바꿔도 이전 파일은 `photos` 볼륨에 남는다. 브라우저의 /api 요청은 Vite가 API로 전달한다.
 - 홈: 자리를 눌러 옷을 고르고 저장하거나 오늘 입기로 기록한다. 저장과 착용은 독립이다.
 - 기록: 착용 기록과 저장한 코디를 본다. 누르면 홈에서 열고, 저장한 코디는 옷을 바꿔 수정할 수 있다.
 - 코디와 착용 기록은 DB에 저장한다. 로그인이 없어 한 사람만 쓰는 것을 가정한다.
