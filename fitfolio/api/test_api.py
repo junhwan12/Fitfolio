@@ -176,6 +176,27 @@ def test_photo(ids, tmp_path, monkeypatch):
     assert len(list(tmp_path.iterdir())) == 1
 
 
+# ---- 색 조합
+
+
+def test_palettes():
+    def liked():
+        return ["+".join(x["colors"]) for x in api.get("/api/palettes").json() if x["liked"]]
+
+    # 시험용 옷은 모두 블랙이고 상의 두 벌, 하의 한 벌이다
+    counts = {"+".join(x["colors"]): x["count"] for x in api.get("/api/palettes").json()}
+    assert counts["black+black"] == 2 and sum(counts.values()) == 2
+    path = "/api/palettes"
+    assert api.put(path, json={"palettes": ["gray+black", "navy+gray"]}).status_code == 204
+    assert liked() == ["gray+black", "navy+gray"]
+    six = ["+".join(p) for p in main.PALETTES[:6]]
+    for wrong in (six, ["pink+gold"]):
+        assert api.put(path, json={"palettes": wrong}).status_code == 422
+    assert liked() == ["gray+black", "navy+gray"]
+    assert api.put(path, json={"palettes": []}).status_code == 204
+    assert liked() == []
+
+
 # ---- 날씨
 
 DAY = date(2027, 1, 1)

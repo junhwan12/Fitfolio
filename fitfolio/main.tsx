@@ -294,6 +294,10 @@ function App() {
           suggested={!!tip && sameLook(tip, look)}
           busy={busy}
           onSuggest={suggest}
+          onPalettes={() => {
+            setTips([]);
+            setTip(null);
+          }}
           onPick={(slot, id) =>
             change(wearItem(look, slots[slot].key, id, clothes))
           }

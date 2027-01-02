@@ -33,6 +33,13 @@ export type Look = Record<(typeof slots)[number]["key"], number | null>;
 export type Outfit = Look & { id: number };
 export type Wear = Look & { worn_on: string };
 
+export type Palette = {
+  colors: [string, string];
+  /** 가진 상의와 하의로 만들 수 있는 가짓수 */
+  count: number;
+  liked: boolean;
+};
+
 export type Weather = {
   date: string;
   low: number;
