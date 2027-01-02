@@ -101,6 +101,23 @@ def test_only_one_strong_color():
     assert recommend(closet, {}, sky(24, 29))[0]["bottom_id"] == 3
 
 
+def test_training_pants_only_with_casual_clothes():
+    closet = clothes(
+        ("아우터", "패딩·다운", "파카", "블랙", 3, None),
+        ("상의", "니트", "니트", "그레이", 3, "긴팔"),
+        ("상의", "맨투맨·후드", "후드티", "그레이", 3, "긴팔"),
+        ("하의", "트레이닝 팬츠", "스웨트 팬츠", "블랙", 2, None),
+        ("하의", "데님 팬츠", "청바지", "블랙", 2, None),
+        ("신발", "구두", "구두", "블랙", None, None),
+        ("신발", "운동화", "운동화", "블랙", None, None),
+    )
+    looks = recommend(closet, {}, sky(0, 5))
+    with_training = [x for x in looks if x["bottom_id"] == 4]
+    assert [(x["top_id"], x["shoes_id"]) for x in with_training] == [(3, 7)]
+    # 다른 옷이 없으면 어울리지 않아도 하나는 추천한다
+    assert len(recommend([x for x in closet if x["id"] in {1, 2, 4, 6}], {}, sky(0, 5))) == 1
+
+
 def test_same_day_same_order():
     assert recommend(CLOSET, {}, sky(0, 5)) == recommend(CLOSET, {}, sky(0, 5))
 

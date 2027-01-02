@@ -1,7 +1,7 @@
 """날씨에 맞는 코디를 추천한다. 점수가 높은 조합부터 서로 다른 코디를 고른다.
 
 1. 기온에 맞지 않는 옷을 뺀다.
-2. 남은 옷을 섞어 색, 분위기, 최근 착용으로 점수를 매긴다.
+2. 남은 옷을 섞어 어울리지 않는 조합을 빼고, 색, 분위기, 최근 착용으로 점수를 매긴다.
 3. 가장 높은 것을 고르고, 이미 고른 옷은 점수를 낮춰 다음 것을 고른다.
 """
 
@@ -39,6 +39,13 @@ MOOD = {
     "슬랙스·포멀 팬츠": 2,
     "구두": 2,
 }
+# 트레이닝 바지와 함께 입을 수 있는 카테고리. 니트, 셔츠, 구두와는 짝짓지 않는다
+WITH_TRAINING = {
+    "아우터": {"패딩·다운", "캐주얼 / 라이트", "기능성", "재킷"},
+    "상의": {"맨투맨·후드", "티셔츠"},
+    "하의": {"트레이닝 팬츠"},
+    "신발": {"운동화", "스니커즈", "샌들/슬리퍼"},
+}
 # 일주일 안에 입은 옷의 감점. 상의는 자주 갈아입고 아우터와 신발은 반복해도 괜찮다
 RECENT = {"아우터": 1, "상의": 5, "하의": 2, "신발": 1}
 # 앞에서 이미 추천한 옷의 감점
@@ -74,6 +81,13 @@ def suits(item: dict, weather: Weather) -> bool:
         case "신발":
             return item["category"] != "샌들/슬리퍼" or (cold >= 20 and not weather.rain_type)
     return False
+
+
+def matches(items: list[dict]) -> bool:
+    """함께 입어도 되는 조합인지. 점수를 깎는 것으로 부족한 조합을 막는다."""
+    if all(x["category"] != "트레이닝 팬츠" for x in items):
+        return True
+    return all(x["category"] in WITH_TRAINING[x["type"]] for x in items)
 
 
 def score(items: list[dict], weather: Weather, worn: dict[int, date]) -> float:
@@ -122,6 +136,10 @@ def recommend(clothes: list[dict], worn: dict[int, date], weather: Weather) -> l
         tuple(x["id"] if x else None for x in items): items
         for items in ([chance.choice(pool) for pool in pools] for _ in range(SAMPLES))
     }
+    # 모두 어울리지 않으면 그중에서라도 고른다
+    looks = {
+        key: items for key, items in looks.items() if matches([x for x in items if x])
+    } or looks
     points = {
         key: score([x for x in items if x], weather, worn) + 2 * chance.random()
         for key, items in looks.items()
