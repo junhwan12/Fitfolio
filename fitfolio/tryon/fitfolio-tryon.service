@@ -1,0 +1,12 @@
+[Unit]
+Description=FITFOLIO 입어보기
+
+[Service]
+WorkingDirectory=%h/projects/fitfolio/fitfolio
+Environment=PATH=%h/.local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 tryon/tryon.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

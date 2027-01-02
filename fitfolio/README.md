@@ -78,7 +78,18 @@ sudo apt install bubblewrap python3-pil
 codex login                       # API 키가 아니라 ChatGPT 계정으로 로그인한다
 mkdir -p ~/.config/fitfolio
 nano ~/.config/fitfolio/body.txt  # 체형. 예: 성인 남성, 키 000cm, 보통 체격
-python3 tryon/tryon.py            # 켜 둔 동안 요청을 처리한다. Ctrl+C로 끈다
+```
+
+WSL을 켤 때 자동으로 실행되도록 systemd에 등록한다. 저장소는 `~/projects/fitfolio`에 있다고 가정한다. `.service` 파일을 고치면 다시 복사하고 `daemon-reload`와 `restart`를 실행한다.
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp tryon/fitfolio-tryon.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now fitfolio-tryon
+systemctl --user status fitfolio-tryon     # 상태
+journalctl --user -u fitfolio-tryon -f     # 처리 기록. Ctrl+C로 나온다
+systemctl --user restart fitfolio-tryon    # tryon.py를 고친 뒤
 ```
 
 누를 때마다 그 코디의 옷 사진과 `body.txt`의 내용이 OpenAI로 전송된다. 얼굴 사진은 보내지 않는다. 체형은 저장소와 DB에 넣지 않는다. 같은 코디는 만든 사진을 다시 보여 준다. 혼자 쓰는 것을 전제로 한 방식이라 다른 사람에게 공개할 때는 API로 바꾼다.
