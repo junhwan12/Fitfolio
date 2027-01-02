@@ -13,6 +13,7 @@ import {
 import { ItemFilter } from "./ItemFilter";
 import { PaletteSheet } from "./PaletteSheet";
 import { Photo } from "./Photo";
+import { TryOnSheet } from "./TryOnSheet";
 import { WeatherLine } from "./WeatherLine";
 
 // 옷 고르기 창. 모바일은 하단, PC는 가운데에 뜬다. slot이 -1이면 닫힌다
@@ -181,7 +182,8 @@ export function Home({
   onRemove: () => void;
 }) {
   const [slot, pick] = useState(-1),
-    [choosing, choose] = useState(false);
+    [choosing, choose] = useState(false),
+    [trying, tryOn] = useState(false);
   const items = slots.map(({ key }) =>
     clothes.find((x) => x.id === look[key]),
   );
@@ -317,10 +319,19 @@ export function Home({
           />
           {saved ? "저장됨" : editing ? "새로 저장" : "저장"}
         </button>
+        <button
+          className="gray"
+          aria-haspopup="dialog"
+          disabled={!complete || busy}
+          onClick={() => tryOn(true)}
+        >
+          입어보기
+        </button>
       </footer>
       {choosing && (
         <PaletteSheet onChange={onPalettes} onClose={() => choose(false)} />
       )}
+      {trying && <TryOnSheet look={look} onClose={() => tryOn(false)} />}
       <PickerSheet
         slot={slot}
         look={look}
