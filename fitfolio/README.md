@@ -48,6 +48,7 @@ podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_S
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/010_slot_key.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/011_add_warmth.sql
 podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/012_liked_palettes.sql
+podman exec -i fitfolio_db_1 psql -U fitfolio --single-transaction -v ON_ERROR_STOP=1 < db/013_tryons.sql
 python3 api/clean_sheet.py ~/closet.csv > ~/closet-clean.csv
 podman exec -i fitfolio_db_1 psql -U fitfolio -c "COPY clothes (type, category, fit, color, name, brand, size, price) FROM STDIN WITH (FORMAT csv, HEADER)" < ~/closet-clean.csv
 ```
@@ -68,6 +69,20 @@ podman-compose logs cutout   # 처리 기록 보기
 
 원본은 그대로 두고 배경을 뺀 파일을 따로 만든다. 흰 옷처럼 옷까지 지워질 것 같은 사진은 건너뛰고 원본을 쓴다. 결과가 어색한 옷은 옷장의 옷 상세에서 "원본 쓰기"를 누른다. 이 서비스가 꺼져 있어도 앱은 원본 사진으로 동작한다.
 
+### 입어보기
+
+홈의 "입어보기"는 지금 코디를 입은 사진을 AI로 만든다. 사진은 이 컴퓨터의 [Codex CLI](https://learn.chatgpt.com/docs/codex/cli)가 만들며, API 요금 대신 ChatGPT 요금제의 사용 한도를 쓴다. 로그인 정보를 컨테이너에 넣지 않으려고 컨테이너 밖에서 따로 실행한다.
+
+```sh
+sudo apt install bubblewrap python3-pil
+codex login                       # API 키가 아니라 ChatGPT 계정으로 로그인한다
+mkdir -p ~/.config/fitfolio
+nano ~/.config/fitfolio/body.txt  # 체형. 예: 성인 남성, 키 000cm, 보통 체격
+python3 tryon/tryon.py            # 켜 둔 동안 요청을 처리한다. Ctrl+C로 끈다
+```
+
+누를 때마다 그 코디의 옷 사진과 `body.txt`의 내용이 OpenAI로 전송된다. 얼굴 사진은 보내지 않는다. 체형은 저장소와 DB에 넣지 않는다. 같은 코디는 만든 사진을 다시 보여 준다. 혼자 쓰는 것을 전제로 한 방식이라 다른 사람에게 공개할 때는 API로 바꾼다.
+
 `podman exec fitfolio_web_1 npm run build`로 배포용 파일을 `dist`에 만든다. 글꼴과 화면 코드를 나눠 두어 브라우저가 필요한 것만 받는다. 아직 배포에는 쓰지 않는다.
 
 ### 시험
@@ -82,5 +97,6 @@ PR을 올리면 GitHub Actions(`.github/workflows/ci.yml`)가 화면 빌드와 A
 - 코디와 착용 기록은 DB에 저장한다. 로그인이 없어 한 사람만 쓰는 것을 가정한다.
 - 고르던 코디만 브라우저(localStorage의 fitfolio.look.v1)에 남겨 새로고침해도 이어서 고를 수 있다.
 - 날씨: 홈에 옷차림 안내, 최저와 최고 기온, 지금부터 24시간의 날씨를 보여준다. 안내와 추천은 나가는 시간(7~9시)과 돌아오는 시간(19~22시) 중 추운 쪽을 기준으로 한다. 23시부터는 내일을 기준으로 한다. 기준은 `api/weather.py`에 있다. 밖으로 보내는 것은 서울의 위치뿐이고, 날씨를 받지 못해도 나머지는 동작한다.
+- 입어보기: 지금 코디를 입은 사진을 만든다. 실행 방법은 위의 "입어보기"에 있다.
 - 날씨 자료: [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 시간별 예보를 시간대별 기온으로 줄여 쓴다.
 - 추천: 홈의 "추천 받기"를 누르면 날씨에 맞는 코디를 하나씩 보여준다. 기온에 맞는 두께와 소매를 고르고, 색과 분위기가 어울리는지 점수를 매긴다. 트레이닝 바지는 편한 옷과만 짝짓는다. 출근, 주말, 데이트를 누르면 그 상황에 맞는 카테고리에서만 고른다. 입고 싶은 옷은 눌러서 고정하면 그대로 두고 나머지만 추천한다. 좋아하는 색 조합을 다섯 개까지 고르면 그 조합을 먼저 보여준다. 최근 일주일 안에 입은 옷은 뒤로 미루고 정리한 옷은 뺀다. 외부 AI를 쓰지 않으며 기준은 `api/recommend.py`에 있다.

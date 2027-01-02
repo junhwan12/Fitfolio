@@ -49,6 +49,7 @@ def clean(ids):
     with main.connect() as db:
         db.execute("DELETE FROM outfits")
         db.execute("DELETE FROM wear_items")
+        db.execute("DELETE FROM tryons")
 
 
 @pytest.fixture
@@ -174,6 +175,56 @@ def test_photo(ids, tmp_path, monkeypatch):
     assert api.put(path, content=b"<svg/>").status_code == 415
     assert api.put(path, content=photo + b"0" * main.MAX_PHOTO_BYTES).status_code == 413
     assert len(list(tmp_path.iterdir())) == 1
+
+
+# ---- 입어보기
+
+
+def test_tryon(ids, look, tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "PHOTO_DIR", tmp_path)
+    with main.connect() as db:
+        db.execute("UPDATE clothes SET photo = name || '.jpg', cutout = name || '-cut.webp'")
+        db.execute("UPDATE clothes SET use_cutout = false WHERE name = 'pants'")
+        db.execute("UPDATE clothes SET photo = NULL, cutout = NULL WHERE name = 'jacket'")
+
+    def find():
+        params = {key: id for key, id in look().items() if id}
+        return api.get("/api/tryons", params=params).json()
+
+    assert find() is None
+    assert api.post("/api/tryons/next").json() is None
+    assert "jacket" in api.post("/api/tryons", json=look(outer="jacket")).json()["detail"]
+
+    asked = api.post("/api/tryons", json=look()).json()
+    assert asked == {"id": asked["id"], "status": "waiting", "photo": None}
+    job = api.post("/api/tryons/next").json()
+    photos = {"top": "tee-cut.webp", "bottom": "pants.jpg", "shoes": "shoes-cut.webp"}
+    assert job == {"id": asked["id"], "photos": photos}
+    # 만드는 중에는 다시 부탁해도 한 번만 만든다
+    assert api.post("/api/tryons", json=look()).json()["status"] == "working"
+    assert api.post("/api/tryons/next").json() is None
+
+    path = f"/api/tryons/{asked['id']}"
+    assert api.put(f"{path}/photo", content=b"<svg/>").status_code == 415
+    assert api.put(f"{path}/photo", content=b"\xff\xd8\xff0").status_code == 204
+    done = find()
+    assert done["status"] == "done" and (tmp_path / done["photo"]).exists()
+
+    # 다시 만들다 실패해도 이전 사진은 남는다
+    assert api.post("/api/tryons", json=look()).json() == done | {"status": "waiting"}
+    api.post("/api/tryons/next")
+    assert api.post(f"{path}/failed").status_code == 204
+    assert find() == done | {"status": "failed"}
+
+
+def test_stuck_tryon_starts_again(look):
+    with main.connect() as db:
+        db.execute("UPDATE clothes SET photo = 'a.jpg'")
+    api.post("/api/tryons", json=look())
+    first = api.post("/api/tryons/next").json()
+    with main.connect() as db:
+        db.execute("UPDATE tryons SET changed_at = now() - interval '11 minutes'")
+    assert api.post("/api/tryons/next").json() == first
 
 
 # ---- 색 조합

@@ -91,6 +91,19 @@ class Wish(BaseModel):
     shoes_id: int | None = None
 
 
+class TryOn(BaseModel):
+    """코디를 입은 사진. 다시 만드는 동안에도 photo에는 이전 사진이 남아 있다."""
+
+    id: int
+    status: Literal["waiting", "working", "done", "failed"]
+    photo: str | None
+
+
+class TryOnJob(BaseModel):
+    id: int
+    photos: dict[str, str]  # {"top": 사진 파일 이름}
+
+
 class Palette(BaseModel):
     colors: tuple[str, str]
     count: int  # 가진 상의와 하의로 만들 수 있는 가짓수
@@ -239,17 +252,17 @@ def put_items(db, table: str, key: str, value, items: dict[str, int]):
     )
 
 
-def find_outfit(db, items: dict[str, int]) -> int | None:
+def find_same(db, name: Literal["outfit", "tryon"], items: dict[str, int]) -> int | None:
     """옷이 모두 같은 코디의 번호. 동시에 저장해도 겹치지 않게 끝날 때까지 표를 잠근다."""
-    db.execute("LOCK TABLE outfits IN SHARE ROW EXCLUSIVE MODE")
+    db.execute(f"LOCK TABLE {name}s IN SHARE ROW EXCLUSIVE MODE")
     row = db.execute(
-        """
-        SELECT outfit_id FROM outfit_items
-        GROUP BY outfit_id HAVING jsonb_object_agg(slot, clothes_id) = %s
+        f"""
+        SELECT {name}_id AS id FROM {name}_items
+        GROUP BY {name}_id HAVING jsonb_object_agg(slot, clothes_id) = %s
         """,
         [Jsonb(items)],
     ).fetchone()
-    return row and row["outfit_id"]
+    return row and row["id"]
 
 
 @app.get("/api/weather")
@@ -326,7 +339,7 @@ def save_outfit(look: Look) -> Outfit:
     """코디를 저장한다. 이미 저장한 조합이면 기존 코디를 돌려준다."""
     with connect() as db:
         items = check_look(db, look)
-        outfit_id = find_outfit(db, items)
+        outfit_id = find_same(db, "outfit", items)
         if outfit_id is None:
             outfit_id = db.execute(
                 "INSERT INTO outfits DEFAULT VALUES RETURNING id"
@@ -340,7 +353,7 @@ def change_outfit(outfit_id: int, look: Look) -> Outfit:
     """저장한 코디의 옷을 바꾼다. 착용 기록은 바뀌지 않는다."""
     with connect() as db:
         items = check_look(db, look)
-        if find_outfit(db, items) not in (None, outfit_id):
+        if find_same(db, "outfit", items) not in (None, outfit_id):
             raise HTTPException(409, "이미 저장한 코디예요.")
         if not db.execute("SELECT 1 FROM outfits WHERE id = %s", [outfit_id]).fetchone():
             raise HTTPException(404, "저장한 코디를 찾을 수 없어요.")
@@ -378,3 +391,94 @@ def wear(worn_on: date, look: Look) -> Wear:
 def cancel_wear(worn_on: date) -> None:
     with connect() as db:
         db.execute("DELETE FROM wear_items WHERE worn_on = %s", [worn_on])
+
+
+@app.get("/api/tryons")
+def find_tryon(look: Annotated[Look, Query()]) -> TryOn | None:
+    """이 코디로 만든 착용 사진. 만든 적이 없으면 null."""
+    with connect() as db:
+        tryon_id = find_same(db, "tryon", check_look(db, look))
+        return db.execute("SELECT id, status, photo FROM tryons WHERE id = %s", [tryon_id]).fetchone()
+
+
+@app.post("/api/tryons")
+def ask_tryon(look: Look) -> TryOn:
+    """착용 사진을 부탁한다. 이미 기다리거나 만드는 중이면 그대로 두고, 끝났으면 다시 만든다."""
+    with connect() as db:
+        items = check_look(db, look)
+        missing = db.execute(
+            """
+            SELECT coalesce(short_name, name) AS name FROM clothes
+            WHERE id = ANY(%s) AND photo IS NULL
+            """,
+            [list(items.values())],
+        ).fetchall()
+        if missing:
+            names = ", ".join(row["name"] for row in missing)
+            raise HTTPException(422, f"사진이 없는 옷은 입어볼 수 없어요: {names}")
+        tryon_id = find_same(db, "tryon", items)
+        if tryon_id is None:
+            tryon_id = db.execute("INSERT INTO tryons DEFAULT VALUES RETURNING id").fetchone()["id"]
+            put_items(db, "tryon_items", "tryon_id", tryon_id, items)
+        db.execute(
+            """
+            UPDATE tryons SET status = 'waiting', changed_at = now()
+            WHERE id = %s AND status IN ('done', 'failed')
+            """,
+            [tryon_id],
+        )
+        return db.execute("SELECT id, status, photo FROM tryons WHERE id = %s", [tryon_id]).fetchone()
+
+
+# 아래 세 개는 tryon/tryon.py가 쓴다
+
+
+@app.post("/api/tryons/next")
+def take_tryon() -> TryOnJob | None:
+    """가장 오래 기다린 요청 하나를 맡는다. 10분 넘게 끝나지 않은 것은 멈춘 것으로 보고 다시 맡는다."""
+    with connect() as db:
+        row = db.execute(
+            """
+            UPDATE tryons SET status = 'working', changed_at = now()
+            WHERE id = (
+                SELECT id FROM tryons
+                WHERE status = 'waiting'
+                   OR (status = 'working' AND changed_at < now() - interval '10 minutes')
+                ORDER BY changed_at LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            )
+            RETURNING id
+            """
+        ).fetchone()
+        if not row:
+            return None
+        photos = db.execute(
+            """
+            SELECT slot, CASE WHEN use_cutout THEN coalesce(cutout, photo) ELSE photo END AS photo
+            FROM tryon_items JOIN clothes ON clothes.id = clothes_id
+            WHERE tryon_id = %s
+            """,
+            [row["id"]],
+        ).fetchall()
+    return TryOnJob(id=row["id"], photos={x["slot"]: x["photo"] for x in photos})
+
+
+@app.put("/api/tryons/{tryon_id}/photo", status_code=204)
+def finish_tryon(tryon_id: int, photo: Annotated[bytes, Depends(read_photo)]) -> None:
+    try:
+        name = save_photo(photo)
+    except ValueError as error:
+        raise HTTPException(415, str(error))
+    with connect() as db:
+        db.execute(
+            "UPDATE tryons SET status = 'done', photo = %s, changed_at = now() WHERE id = %s",
+            [name, tryon_id],
+        )
+
+
+@app.post("/api/tryons/{tryon_id}/failed", status_code=204)
+def fail_tryon(tryon_id: int) -> None:
+    with connect() as db:
+        db.execute(
+            "UPDATE tryons SET status = 'failed', changed_at = now() WHERE id = %s", [tryon_id]
+        )

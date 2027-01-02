@@ -33,6 +33,13 @@ export type Look = Record<(typeof slots)[number]["key"], number | null>;
 export type Outfit = Look & { id: number };
 export type Wear = Look & { worn_on: string };
 
+export type TryOn = {
+  id: number;
+  status: "waiting" | "working" | "done" | "failed";
+  /** 다시 만드는 동안에는 이전 사진이 남아 있다 */
+  photo: string | null;
+};
+
 export const occasions = ["출근", "주말", "데이트"] as const;
 export type Occasion = (typeof occasions)[number];
 
