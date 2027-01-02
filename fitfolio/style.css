@@ -147,7 +147,7 @@ main section p {
 }
 /* 날씨. 불러오는 동안에도 높이를 비워 두어 아래 사진이 밀리지 않게 한다 */
 .weather {
-  min-height: 48px;
+  min-height: 114px;
   margin: 0 0 14px;
   word-break: keep-all;
 }
@@ -157,7 +157,7 @@ main section p {
   justify-content: space-between;
   gap: 12px;
 }
-.weather b {
+.weather div b {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.6;
@@ -166,7 +166,7 @@ main .weather p {
   max-width: none;
   margin: 0;
 }
-.weather small {
+.weather div small {
   flex: none;
   color: #636b78;
   font-size: 11px;
@@ -174,6 +174,35 @@ main .weather p {
 }
 .weather a {
   color: inherit;
+}
+.hours {
+  display: flex;
+  min-height: 58px;
+  margin: 8px -5.5% 0;
+  padding: 0 5.5%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.hours li {
+  display: grid;
+  flex: none;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  width: 48px; /* 마지막 칸이 잘려 보여 옆으로 밀 수 있음을 알린다 */
+  font-size: 13px;
+}
+.hours li:first-child {
+  margin-left: -10px; /* 글자를 제목의 왼쪽 끝에 맞춘다 */
+}
+.hours span,
+.hours small {
+  color: #636b78;
+  font-size: 11px;
+}
+.hours b {
+  font-weight: 600;
 }
 /* 고른 옷 이름. PC는 한 줄에 하나, 모바일은 사진이 밀리지 않게 이어서 쓴다 */
 .names {
@@ -516,6 +545,11 @@ footer .blue {
   font-size: 11px;
 }
 @media (min-width: 761px) {
+  .hours {
+    margin-inline: 0;
+    padding-inline: 0;
+    scrollbar-width: thin;
+  }
   .chips {
     margin-inline: 0;
     padding-inline: 0;

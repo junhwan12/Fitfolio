@@ -38,7 +38,14 @@ CLOSET = clothes(
 def sky(leave, high, rain_type=None, day=DAY) -> Weather:
     rain = 80 if rain_type else 0
     return Weather(
-        date=day, leave=leave, back=leave, high=high, advice="", rain=rain, rain_type=rain_type
+        date=day,
+        leave=leave,
+        back=leave,
+        low=leave,
+        high=high,
+        advice="",
+        rain=rain,
+        rain_type=rain_type,
     )
 
 

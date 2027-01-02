@@ -35,14 +35,19 @@ export type Wear = Look & { worn_on: string };
 
 export type Weather = {
   date: string;
-  /** 나갈 때(7~9시)와 돌아올 때(19~22시)의 기온 */
-  leave: number;
-  back: number;
-  /** 낮 최고 기온 */
+  low: number;
   high: number;
   advice: string;
   rain: number;
   rain_type: "비" | "눈" | null;
+  /** 지금부터 24시간 */
+  hours: {
+    hour: number;
+    temperature: number;
+    sky: string;
+    rain: number;
+    is_day: boolean;
+  }[];
 };
 
 export const slots = [

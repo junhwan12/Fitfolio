@@ -193,6 +193,7 @@ def forecast(temperature, chance=0, code=0):
         "temperature_2m": fill(temperature),
         "precipitation_probability": fill(chance),
         "weather_code": fill(code),
+        "is_day": fill(lambda hour: int(7 <= hour.hour < 18)),
     }
 
 
@@ -256,6 +257,27 @@ def test_recommendations(ids, clock):
     assert {x["bottom_id"] for x in looks} == {ids["pants"]}
     # 추천한 코디는 그대로 저장할 수 있다
     assert api.post("/api/outfits", json=looks[0]).status_code == 200
+
+
+def test_next_24_hours(clock):
+    hourly = forecast(lambda hour: hour.day, 30, lambda hour: 73 if hour.day == 2 else 2)
+    hourly["temperature_2m"][14] = None  # 값이 빠진 시간
+    weather.saved.update(hourly=hourly, at=time.monotonic())
+    clock.hour_now = 13
+    result = api.get("/api/weather").json()
+    hours = result["hours"]
+    assert [x["hour"] for x in hours] == [13, *range(15, 24), *range(13)]
+    assert hours[0] == {"hour": 13, "temperature": 1, "sky": "구름 조금", "rain": 30, "is_day": True}
+    assert hours[-1] == {"hour": 12, "temperature": 2, "sky": "눈", "rain": 30, "is_day": True}
+    clock.hour_now = 23
+    assert len(api.get("/api/weather").json()["hours"]) == 24
+
+
+@pytest.mark.parametrize(
+    ("code", "sky"), [(0, "맑음"), (3, "흐림"), (48, "안개"), (61, "비"), (80, "비"), (86, "눈"), (95, "뇌우")]
+)
+def test_sky(code, sky):
+    assert weather.sky_of(code) == sky
 
 
 def test_weather_service_down(clock, monkeypatch):
