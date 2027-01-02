@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from recommend import color_of, recommend
+from recommend import color_of, palette_of, recommend
 from weather import Weather
 
 DAY = date(2027, 1, 2)
@@ -125,6 +125,29 @@ def test_training_pants_only_with_casual_clothes():
     assert len(recommend([x for x in closet if x["id"] in {1, 2, 4, 6}], {}, sky(0, 5))) == 1
 
 
+def test_liked_palette_comes_first():
+    closet = clothes(
+        *[("상의", "티셔츠", c, c, 1, "반팔") for c in ("화이트", "블랙", "그레이")],
+        *[("하의", "데님 팬츠", c, c, 1, None) for c in ("블랙", "베이지", "네이비")],
+        ("신발", "스니커즈", "신발", "화이트", None, None),
+    )
+    by_id = {x["id"]: x for x in closet}
+
+    def palettes(liked):
+        looks = recommend(closet, {}, sky(24, 29), liked)
+        return [palette_of(by_id[x["top_id"]], by_id[x["bottom_id"]]) for x in looks]
+
+    assert palettes({"black+beige"})[0] == "black+beige"
+    assert palettes({"black+black"})[0] == "black+black"
+    assert set(palettes({"navy+gray", "white+black"})[:2]) == {"navy+gray", "white+black"}
+
+
+def test_palette_ignores_order():
+    gray, black = {"color": "차콜"}, {"color": "블랙"}
+    assert palette_of(gray, black) == palette_of(black, gray) == "gray+black"
+    assert palette_of({"color": "버건디"}, black) is None
+
+
 def test_same_day_same_order():
     assert recommend(CLOSET, {}, sky(0, 5)) == recommend(CLOSET, {}, sky(0, 5))
 
@@ -139,7 +162,7 @@ def test_closet_without_suitable_clothes():
 
 @pytest.mark.parametrize(
     ("color", "group"),
-    [("그레이 카키", "earth"), ("웜 애쉬 그레이", "gray"), ("블랙:레드", "black"), ("민트", "other")],
+    [("그레이 카키", "olive"), ("웜 애쉬 그레이", "gray"), ("블랙:레드", "black"), ("민트", "other")],
 )
 def test_color(color, group):
     assert color_of({"color": color}) == group

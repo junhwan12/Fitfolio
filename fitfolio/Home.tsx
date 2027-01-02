@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, Check, Plus, X } from "lucide-react";
+import { Bookmark, Check, Palette, Plus, X } from "lucide-react";
 import { fits, isComplete, nameOf, slots, type Clothes, type Look } from "./api";
 import { ItemFilter } from "./ItemFilter";
+import { PaletteSheet } from "./PaletteSheet";
 import { Photo } from "./Photo";
 import { WeatherLine } from "./WeatherLine";
 
@@ -100,6 +101,7 @@ export function Home({
   suggested,
   busy,
   onSuggest,
+  onPalettes,
   onPick,
   onWear,
   onSave,
@@ -117,13 +119,16 @@ export function Home({
   suggested: boolean;
   busy: boolean;
   onSuggest: () => void;
+  /** 좋아하는 색 조합을 바꿨을 때 */
+  onPalettes: () => void;
   onPick: (slot: number, id: number | null) => void;
   onWear: () => void;
   onSave: () => void;
   onChange: () => void;
   onRemove: () => void;
 }) {
-  const [slot, pick] = useState(-1);
+  const [slot, pick] = useState(-1),
+    [choosing, choose] = useState(false);
   const items = slots.map(({ key }) =>
     clothes.find((x) => x.id === look[key]),
   );
@@ -143,9 +148,19 @@ export function Home({
         </time>
         <div className="title-row">
           <h1>오늘의 코디</h1>
-          <button className="gray" disabled={busy} onClick={onSuggest}>
-            {suggested ? "다른 추천" : "추천 받기"}
-          </button>
+          <div>
+            <button
+              className="gray"
+              aria-label="좋아하는 색 조합"
+              aria-haspopup="dialog"
+              onClick={() => choose(true)}
+            >
+              <Palette aria-hidden="true" />
+            </button>
+            <button className="gray" disabled={busy} onClick={onSuggest}>
+              {suggested ? "다른 추천" : "추천 받기"}
+            </button>
+          </div>
         </div>
         <WeatherLine today={today} />
         <div aria-live="polite">
@@ -231,6 +246,9 @@ export function Home({
           {saved ? "저장됨" : editing ? "새로 저장" : "저장"}
         </button>
       </footer>
+      {choosing && (
+        <PaletteSheet onChange={onPalettes} onClose={() => choose(false)} />
+      )}
       <PickerSheet
         slot={slot}
         look={look}

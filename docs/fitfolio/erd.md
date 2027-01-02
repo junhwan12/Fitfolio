@@ -1,6 +1,6 @@
 # FITFOLIO ERD
 
-지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/011_add_warmth.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
+지금 DB에 있는 테이블과 관계를 정리한다. `fitfolio/db/012_liked_palettes.sql`까지 적용한 상태를 기준으로 한다. 아직 만들지 않은 테이블은 [architecture.md](architecture.md)의 계획을 본다. `fitfolio/db`에 SQL을 추가하면 이 문서도 함께 고친다.
 
 ```mermaid
 erDiagram
@@ -37,6 +37,9 @@ erDiagram
     text slot PK "outer, inner, top, bottom, shoes"
     integer clothes_id FK
   }
+  liked_palettes {
+    text palette PK "gray+black 같은 상의와 하의의 색"
+  }
   wear_items {
     date worn_on PK "입은 날"
     text slot PK "outer, inner, top, bottom, shoes"
@@ -52,6 +55,7 @@ erDiagram
 | outfits | 저장한 코디 하나 | id |
 | outfit_items | 저장한 코디에 들어간 옷 한 벌 | outfit_id + slot |
 | wear_items | 어느 날 입은 옷 한 벌 | worn_on + slot |
+| liked_palettes | 좋아하는 색 조합 하나. 고를 수 있는 목록은 `api/recommend.py`에 있다 | palette |
 
 ## 비울 수 없는 열
 
@@ -61,6 +65,7 @@ erDiagram
 | outfits | id, created_at |
 | outfit_items | 모두 |
 | wear_items | 모두 |
+| liked_palettes | 모두 |
 
 나머지는 모르거나 해당하지 않으면 비워 둔다.
 

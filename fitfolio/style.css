@@ -58,6 +58,7 @@ button[aria-pressed="true"] {
 }
 h1 {
   letter-spacing: -2px;
+  word-break: keep-all;
   font-size: 42px;
   margin: 14px 0;
 }
@@ -421,10 +422,52 @@ footer .blue {
   justify-content: space-between;
   gap: 12px;
 }
+.title-row > div {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
 .title-row button {
   flex: none;
   min-height: 44px;
   padding: 10px 14px;
+}
+.palettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.palettes button {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 10px;
+  background: #f4f5f8;
+  font-size: 13px;
+  text-align: left;
+  word-break: keep-all;
+}
+.palettes button[aria-pressed="true"] {
+  background: #edf3ff;
+  outline: 2px solid #05f;
+  outline-offset: -2px;
+}
+.palettes span {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid #d5d8de; /* 흰색도 구분되게 한다 */
+  border-radius: 8px;
+}
+.palettes i {
+  width: 14px;
+  height: 28px;
+}
+.palettes small {
+  margin-left: auto;
+  color: #636b78;
+  font-size: 11px;
+  font-weight: normal;
 }
 .retire {
   margin-top: 18px;

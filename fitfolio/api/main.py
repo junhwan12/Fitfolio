@@ -1,5 +1,6 @@
 import hashlib
 import os
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
@@ -9,9 +10,9 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
-from recommend import recommend
+from recommend import MAX_LIKED, PALETTES, palette_of, recommend
 from weather import Weather, get_weather
 
 PHOTO_DIR = Path("/photos")
@@ -76,6 +77,16 @@ class Outfit(Look):
 
 class Wear(Look):
     worn_on: date
+
+
+class Palette(BaseModel):
+    colors: tuple[str, str]
+    count: int  # 가진 상의와 하의로 만들 수 있는 가짓수
+    liked: bool
+
+
+class LikedPalettes(BaseModel):
+    palettes: set[Literal[*("+".join(p) for p in PALETTES)]] = Field(max_length=MAX_LIKED)
 
 
 # 자리마다 입을 수 있는 종류. DB의 slot 값과 같고, 화면과는 outer_id처럼 주고받는다
@@ -247,8 +258,40 @@ def list_recommendations() -> list[Look]:
         worn = db.execute(
             "SELECT clothes_id, max(worn_on) AS worn_on FROM wear_items GROUP BY clothes_id"
         ).fetchall()
+        liked = read_liked(db)
     last = {row["clothes_id"]: row["worn_on"] for row in worn}
-    return [Look(**look) for look in recommend(clothes, last, forecast)]
+    return [Look(**look) for look in recommend(clothes, last, forecast, liked)]
+
+
+def read_liked(db) -> set[str]:
+    return {row["palette"] for row in db.execute("SELECT palette FROM liked_palettes")}
+
+
+@app.get("/api/palettes")
+def list_palettes() -> list[Palette]:
+    """고를 수 있는 색 조합."""
+    with connect() as db:
+        clothes = db.execute(
+            "SELECT type, color FROM clothes WHERE type IN ('상의', '하의') AND retired_on IS NULL"
+        ).fetchall()
+        liked = read_liked(db)
+    tops = [x for x in clothes if x["type"] == "상의"]
+    bottoms = [x for x in clothes if x["type"] == "하의"]
+    counts = Counter(palette_of(top, bottom) for top in tops for bottom in bottoms)
+    return [
+        Palette(colors=p, count=counts["+".join(p)], liked="+".join(p) in liked) for p in PALETTES
+    ]
+
+
+@app.put("/api/palettes", status_code=204)
+def change_palettes(choice: LikedPalettes) -> None:
+    """좋아하는 색 조합을 통째로 바꾼다. 추천에서 먼저 나온다."""
+    with connect() as db:
+        db.execute("LOCK TABLE liked_palettes IN SHARE ROW EXCLUSIVE MODE")
+        db.execute("DELETE FROM liked_palettes")
+        db.cursor().executemany(
+            "INSERT INTO liked_palettes (palette) VALUES (%s)", [[x] for x in choice.palettes]
+        )
 
 
 @app.get("/api/outfits")

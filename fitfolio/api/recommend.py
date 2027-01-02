@@ -17,7 +17,8 @@ SAMPLES = 3000  # 조합이 수십만 개까지 늘어나 일부만 뽑아 비�
 COLORS = [
     ("red", ("버건디", "레드", "와인")),
     ("purple", ("바이올렛", "퍼플")),
-    ("earth", ("카키", "올리브", "그린", "포레스트", "브라운")),
+    ("olive", ("카키", "올리브", "그린", "포레스트")),
+    ("brown", ("브라운",)),
     ("navy", ("네이비", "인디고")),
     ("blue", ("블루",)),
     ("beige", ("베이지", "크림", "오트밀")),
@@ -26,6 +27,24 @@ COLORS = [
     ("white", ("화이트",)),
 ]
 NEUTRAL = {"navy", "beige", "gray", "black", "white"}  # 어느 색과도 어울리는 색
+EARTH = {"olive", "brown"}  # 함께 입어도 튀지 않아 한 가지 색으로 센다
+
+# 좋아하는 색 조합으로 고를 수 있는 상의와 하의의 색. 위아래가 바뀌어도 같은 조합이다
+PALETTES = [
+    ("gray", "black"),
+    ("white", "black"),
+    ("black", "black"),
+    ("navy", "gray"),
+    ("navy", "beige"),
+    ("white", "navy"),
+    ("white", "beige"),
+    ("black", "beige"),
+    ("gray", "olive"),
+    ("black", "olive"),
+    ("brown", "beige"),
+    ("white", "blue"),
+]
+MAX_LIKED = 5
 
 # 0 편한 옷, 2 격식 있는 옷. 적지 않은 카테고리는 1
 MOOD = {
@@ -55,6 +74,12 @@ SHOWN = {"아우터": 1, "상의": 5, "하의": 3, "신발": 2}
 def color_of(item: dict) -> str:
     main = item["color"].split(":")[0]  # '블랙:화이트'는 블랙이 바탕색
     return next((name for name, words in COLORS if any(w in main for w in words)), "other")
+
+
+def palette_of(top: dict, bottom: dict) -> str | None:
+    """상의와 하의의 색 조합. 목록에 없으면 None."""
+    pair = {color_of(top), color_of(bottom)}
+    return next(("+".join(p) for p in PALETTES if set(p) == pair), None)
 
 
 def suits(item: dict, weather: Weather) -> bool:
@@ -90,13 +115,14 @@ def matches(items: list[dict]) -> bool:
     return all(x["category"] in WITH_TRAINING[x["type"]] for x in items)
 
 
-def score(items: list[dict], weather: Weather, worn: dict[int, date]) -> float:
+def score(items: list[dict], weather: Weather, worn: dict[int, date], liked: bool) -> float:
     """조합의 점수. 높을수록 좋다."""
-    points = 0.0
+    points = 6.0 if liked else 0.0
     colors = {item["type"]: color_of(item) for item in items}
     # 튀는 색은 한 가지만
-    points -= 4 * max(0, len(set(colors.values()) - NEUTRAL) - 1)
-    if colors["상의"] == colors["하의"]:
+    strong = {"earth" if c in EARTH else c for c in colors.values() if c not in NEUTRAL}
+    points -= 4 * max(0, len(strong) - 1)
+    if colors["상의"] == colors["하의"] and not liked:
         points -= 2
     if colors.get("아우터") == colors["상의"]:
         points -= 1
@@ -118,8 +144,10 @@ def score(items: list[dict], weather: Weather, worn: dict[int, date]) -> float:
     return points
 
 
-def recommend(clothes: list[dict], worn: dict[int, date], weather: Weather) -> list[dict]:
-    """{자리_id: 옷 번호}의 목록. worn은 옷마다 마지막으로 입은 날.
+def recommend(
+    clothes: list[dict], worn: dict[int, date], weather: Weather, liked: set[str] = frozenset()
+) -> list[dict]:
+    """{자리_id: 옷 번호}의 목록. worn은 옷마다 마지막으로 입은 날, liked는 좋아하는 색 조합.
 
     같은 날에는 순서가 같고, 날이 바뀌면 점수가 비슷한 조합의 순서가 바뀐다.
     """
@@ -140,8 +168,10 @@ def recommend(clothes: list[dict], worn: dict[int, date], weather: Weather) -> l
     looks = {
         key: items for key, items in looks.items() if matches([x for x in items if x])
     } or looks
+    palettes = {key: palette_of(items[1], items[2]) for key, items in looks.items()}
     points = {
-        key: score([x for x in items if x], weather, worn) + 2 * chance.random()
+        key: score([x for x in items if x], weather, worn, palettes[key] in liked)
+        + 2 * chance.random()
         for key, items in looks.items()
     }
     result = []
@@ -154,4 +184,7 @@ def recommend(clothes: list[dict], worn: dict[int, date], weather: Weather) -> l
         shown = {x["id"]: SHOWN[x["type"]] for x in looks[best] if x}
         for key in points:
             points[key] -= sum(shown.get(id, 0) for id in key)
+            # 좋아하는 조합이 여럿이면 번갈아 나오게 한다
+            if palettes[key] and palettes[key] == palettes[best]:
+                points[key] -= 2
     return result
