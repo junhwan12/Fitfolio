@@ -1,6 +1,6 @@
 """날씨에 맞는 코디를 추천한다. 점수가 높은 조합부터 서로 다른 코디를 고른다.
 
-1. 기온에 맞지 않는 옷을 뺀다.
+1. 기온과 상황에 맞지 않는 옷을 뺀다.
 2. 남은 옷을 섞어 어울리지 않는 조합을 빼고, 색, 분위기, 최근 착용으로 점수를 매긴다.
 3. 가장 높은 것을 고르고, 이미 고른 옷은 점수를 낮춰 다음 것을 고른다.
 """
@@ -64,6 +64,25 @@ WITH_TRAINING = {
     "상의": {"맨투맨·후드", "티셔츠"},
     "하의": {"트레이닝 팬츠"},
     "신발": {"운동화", "스니커즈", "샌들/슬리퍼"},
+}
+# 추천하는 자리와 옷의 종류
+SLOTS = {"outer_id": "아우터", "top_id": "상의", "bottom_id": "하의", "shoes_id": "신발"}
+# 상황마다 입는 카테고리
+NEAT = {
+    "아우터": {"패딩·다운", "재킷", "블레이저", "니트"},
+    "상의": {"셔츠", "니트", "티셔츠"},
+    "하의": {"슬랙스·포멀 팬츠", "코튼·치노 팬츠", "데님 팬츠"},
+    "신발": {"구두", "스니커즈"},
+}
+OCCASIONS = {
+    "출근": NEAT | {"상의": NEAT["상의"] | {"맨투맨·후드"}},
+    "주말": {
+        "아우터": {"패딩·다운", "재킷", "니트", "캐주얼 / 라이트", "기능성"},
+        "상의": {"티셔츠", "맨투맨·후드", "니트"},
+        "하의": {"코튼·치노 팬츠", "데님 팬츠", "트레이닝 팬츠", "쇼츠"},
+        "신발": {"운동화", "스니커즈", "샌들/슬리퍼"},
+    },
+    "데이트": NEAT,
 }
 # 일주일 안에 입은 옷의 감점. 상의는 자주 갈아입고 아우터와 신발은 반복해도 괜찮다
 RECENT = {"아우터": 1, "상의": 5, "하의": 2, "신발": 1}
@@ -145,19 +164,36 @@ def score(items: list[dict], weather: Weather, worn: dict[int, date], liked: boo
 
 
 def recommend(
-    clothes: list[dict], worn: dict[int, date], weather: Weather, liked: set[str] = frozenset()
+    clothes: list[dict],
+    worn: dict[int, date],
+    weather: Weather,
+    liked: set[str] = frozenset(),
+    occasion: str | None = None,
+    keep: dict[str, int] | None = None,
 ) -> list[dict]:
     """{자리_id: 옷 번호}의 목록. worn은 옷마다 마지막으로 입은 날, liked는 좋아하는 색 조합.
 
+    keep은 그대로 둘 옷이다. 직접 고른 옷이므로 기온과 상황을 따지지 않는다.
     같은 날에는 순서가 같고, 날이 바뀌면 점수가 비슷한 조합의 순서가 바뀐다.
     """
     chance = random.Random(weather.date.isoformat())
+    keep = keep or {}
+    # 겹친 옷은 추천하지 않고, 고정했을 때만 그대로 둔다
+    inner = next((x for x in clothes if x["id"] == keep.get("inner_id")), None)
     pools = []
-    for type in ("아우터", "상의", "하의", "신발"):
-        own = [x for x in clothes if x["type"] == type and not x["retired_on"]]
+    for slot, type in SLOTS.items():
+        own = [x for x in clothes if x["type"] == type and not x["retired_on"] and x != inner]
+        if slot in keep:
+            pools.append([x for x in own if x["id"] == keep[slot]])
+            continue
         fit = [x for x in own if suits(x, weather)]
-        # 상의, 하의, 신발은 꼭 있어야 하므로 맞는 것이 없으면 가진 것에서 고른다
-        pools.append(fit or ([None] if type == "아우터" else own))
+        # 상황에 맞는 옷이 없으면 기온에 맞는 옷에서 고른다
+        if occasion:
+            fit = [x for x in fit if x["category"] in OCCASIONS[occasion][type]] or fit
+        # 꼭 있어야 하는 자리는 맞는 것이 없으면 가진 것에서 고른다.
+        # 아우터는 안에 겹친 아우터가 있을 때만 꼭 있어야 한다
+        optional = type == "아우터" and not (inner and inner["type"] == "아우터")
+        pools.append(fit or ([None] if optional else own))
     if not all(pools):
         return []
     looks = {
@@ -178,9 +214,7 @@ def recommend(
     while points and len(result) < COUNT:
         best = max(points, key=points.get)
         del points[best]
-        result.append(
-            dict(zip(("outer_id", "top_id", "bottom_id", "shoes_id"), best, strict=True))
-        )
+        result.append(keep | dict(zip(SLOTS, best, strict=True)))
         shown = {x["id"]: SHOWN[x["type"]] for x in looks[best] if x}
         for key in points:
             points[key] -= sum(shown.get(id, 0) for id in key)

@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, StringConstraints
 
-from recommend import MAX_LIKED, PALETTES, palette_of, recommend
+from recommend import MAX_LIKED, OCCASIONS, PALETTES, palette_of, recommend
 from weather import Weather, get_weather
 
 PHOTO_DIR = Path("/photos")
@@ -24,6 +24,7 @@ app.mount("/api/photos", StaticFiles(directory=PHOTO_DIR, check_dir=False))
 ClothesType = Literal["아우터", "상의", "하의", "신발", "잡화"]
 Sleeve = Literal["민소매", "반팔", "긴팔"]
 Warmth = Literal[1, 2, 3]  # 얇음, 보통, 두꺼움
+Occasion = Literal[*OCCASIONS]
 ShortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 CLOTHES_COLUMNS = """
     id, type, category, fit, color, name, short_name, code, brand, size, price,
@@ -77,6 +78,17 @@ class Outfit(Look):
 
 class Wear(Look):
     worn_on: date
+
+
+class Wish(BaseModel):
+    """추천받을 조건. 자리에 옷을 적으면 그 옷은 그대로 두고 나머지를 추천한다."""
+
+    occasion: Occasion | None = None
+    outer_id: int | None = None
+    inner_id: int | None = None
+    top_id: int | None = None
+    bottom_id: int | None = None
+    shoes_id: int | None = None
 
 
 class Palette(BaseModel):
@@ -250,7 +262,7 @@ def weather() -> Weather:
 
 
 @app.get("/api/recommendations")
-def list_recommendations() -> list[Look]:
+def list_recommendations(wish: Annotated[Wish, Query()]) -> list[Look]:
     """날씨에 맞는 코디. 먼저 볼 것부터 돌려준다. 정리한 옷은 빼고 최근 입은 옷은 뒤로 미룬다."""
     forecast = weather()
     with connect() as db:
@@ -260,7 +272,9 @@ def list_recommendations() -> list[Look]:
         ).fetchall()
         liked = read_liked(db)
     last = {row["clothes_id"]: row["worn_on"] for row in worn}
-    return [Look(**look) for look in recommend(clothes, last, forecast, liked)]
+    keep = wish.model_dump(exclude={"occasion"}, exclude_none=True)
+    looks = recommend(clothes, last, forecast, liked, wish.occasion, keep)
+    return [Look(**look) for look in looks]
 
 
 def read_liked(db) -> set[str]:

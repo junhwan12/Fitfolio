@@ -125,6 +125,51 @@ def test_training_pants_only_with_casual_clothes():
     assert len(recommend([x for x in closet if x["id"] in {1, 2, 4, 6}], {}, sky(0, 5))) == 1
 
 
+def test_clothes_for_occasion():
+    closet = clothes(
+        ("상의", "셔츠", "셔츠", "화이트", 1, "반팔"),
+        ("상의", "티셔츠", "티셔츠", "화이트", 1, "반팔"),
+        ("상의", "맨투맨·후드", "후드티", "화이트", 1, "반팔"),
+        ("하의", "슬랙스·포멀 팬츠", "슬랙스", "블랙", 1, None),
+        ("하의", "데님 팬츠", "청바지", "블랙", 1, None),
+        ("하의", "쇼츠", "반바지", "블랙", 1, None),
+        ("신발", "구두", "구두", "블랙", None, None),
+        ("신발", "운동화", "운동화", "블랙", None, None),
+    )
+
+    def worn_for(occasion, closet=closet):
+        by_id = {x["id"]: x["name"] for x in closet}
+        looks = recommend(closet, {}, sky(24, 29), occasion=occasion)
+        return {by_id[id] for look in looks for id in look.values() if id}
+
+    assert worn_for("출근") == {"셔츠", "티셔츠", "후드티", "슬랙스", "청바지", "구두"}
+    assert worn_for("데이트") == {"셔츠", "티셔츠", "슬랙스", "청바지", "구두"}
+    assert worn_for("주말") == {"티셔츠", "후드티", "청바지", "반바지", "운동화"}
+    # 맞는 신발이 없으면 가진 신발이라도 추천한다
+    assert "운동화" in worn_for("출근", [x for x in closet if x["name"] != "구두"])
+
+
+def test_keep_chosen_clothes():
+    padding, light, _, knit, shirt, *_ = [x["id"] for x in CLOSET]
+    short_sleeve, shorts = CLOSET[6]["id"], CLOSET[9]["id"]
+
+    # 추운 날에도 고정한 옷은 그대로 두고 나머지는 날씨에 맞춘다
+    looks = recommend(CLOSET, {}, sky(0, 5), occasion="출근", keep={"top_id": short_sleeve})
+    assert {(x["outer_id"], x["top_id"]) for x in looks} == {(padding, short_sleeve)}
+    looks = recommend(CLOSET, {}, sky(0, 5), keep={"top_id": knit, "bottom_id": shorts})
+    assert {(x["top_id"], x["bottom_id"]) for x in looks} == {(knit, shorts)}
+
+    # 겹친 옷은 다른 자리에 또 나오지 않는다
+    looks = recommend(CLOSET, {}, sky(0, 5), keep={"inner_id": shirt})
+    assert {(x["inner_id"], x["top_id"]) for x in looks} == {(shirt, knit)}
+    # 아우터를 겹치면 더운 날에도 바깥 아우터가 있어야 한다
+    looks = recommend(CLOSET, {}, sky(24, 29), keep={"inner_id": light})
+    assert looks and all(x["outer_id"] not in (None, light) for x in looks)
+
+    # 정리했거나 자리에 맞지 않는 옷
+    assert recommend(CLOSET, {}, sky(0, 5), keep={"top_id": shorts}) == []
+
+
 def test_liked_palette_comes_first():
     closet = clothes(
         *[("상의", "티셔츠", c, c, 1, "반팔") for c in ("화이트", "블랙", "그레이")],

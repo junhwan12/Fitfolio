@@ -4,6 +4,7 @@ import { History, House, Shirt } from "lucide-react";
 import {
   emptyLook,
   fits,
+  occasions,
   request,
   sameLook,
   shrinkPhoto,
@@ -11,6 +12,7 @@ import {
   wearItem,
   type Clothes,
   type Look,
+  type Occasion,
   type Outfit,
   type Wear,
 } from "./api";
@@ -19,6 +21,7 @@ import { Home } from "./Home";
 import { Records } from "./Records";
 
 const draftKey = "fitfolio.look.v1";
+const occasionKey = "fitfolio.occasion";
 const day = () => new Date().toLocaleDateString("sv-SE");
 const pages = [
   { key: "home", name: "홈", Icon: House },
@@ -52,9 +55,16 @@ function App() {
     [look, setLook] = useState(emptyLook),
     // 불러온 저장 코디의 번호. 옷을 바꾼 뒤 그 코디를 수정할 때 쓴다
     [source, setSource] = useState<number | null>(null),
-    // 아직 보여주지 않은 추천과, 마지막으로 보여준 추천
-    [tips, setTips] = useState<Look[]>([]),
+    // 아직 보여주지 않은 추천과 그 조건, 마지막으로 보여준 추천
+    [tips, setTips] = useState<{ query: string; looks: Look[] } | null>(null),
     [tip, setTip] = useState<Look | null>(null),
+    // 추천받을 상황. 고르지 않으면 모든 옷에서 추천한다
+    [occasion, setOccasion] = useState<Occasion | null>(
+      () =>
+        occasions.find((x) => x === localStorage.getItem(occasionKey)) ?? null,
+    ),
+    // 추천을 받아도 바꾸지 않을 옷의 번호
+    [pins, setPins] = useState<number[]>([]),
     [today, setToday] = useState(day),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
@@ -97,10 +107,12 @@ function App() {
   }, []);
 
   // 날짜, 옷, 착용 기록이 바뀌면 추천도 달라진다
-  useEffect(() => setTips([]), [today, clothes, wears]);
+  useEffect(() => setTips(null), [today, clothes, wears]);
 
   function change(next: Look) {
     setLook(next);
+    // 코디에서 빠진 옷은 고정도 풀린다
+    setPins((ids) => ids.filter((id) => Object.values(next).includes(id)));
     setError(null);
     try {
       localStorage.setItem(draftKey, JSON.stringify(next));
@@ -162,16 +174,35 @@ function App() {
       setWears([next, ...others]);
     });
   }
-  const suggest = () =>
+  const suggest = (target = occasion) =>
     run(async () => {
-      const all = tips.length ? tips : await request<Look[]>("recommendations");
-      const [next, ...rest] = all.filter((x) => !sameLook(x, look));
-      if (!next) throw new Error("추천할 수 있는 다른 코디가 없어요.");
+      const params = new URLSearchParams(target ? { occasion: target } : {});
+      for (const { key } of slots)
+        if (pins.includes(look[key]!)) params.set(key, String(look[key]));
+      const query = params.toString();
+      const all =
+        tips?.query === query && tips.looks.length
+          ? tips.looks
+          : await request<Look[]>("recommendations?" + query);
+      const [next, ...looks] = all.filter((x) => !sameLook(x, look));
+      if (!next)
+        throw new Error(
+          "추천할 수 있는 다른 코디가 없어요." +
+            (pins.length ? " 고정한 옷을 풀어 보세요." : ""),
+        );
       change(next);
       setTip(next);
-      setTips(rest);
+      setTips({ query, looks });
       setSource(null);
     });
+  // 상황을 고르면 바로 추천한다. 켜진 것을 다시 누르면 꺼지기만 한다
+  function pickOccasion(next: Occasion | null) {
+    setOccasion(next);
+    if (next) {
+      localStorage.setItem(occasionKey, next);
+      suggest(next);
+    } else localStorage.removeItem(occasionKey);
+  }
   const save = () =>
     run(async () => {
       const next = await request<Outfit>("outfits", "POST", look);
@@ -280,6 +311,7 @@ function App() {
             const { outer_id, inner_id, top_id, bottom_id, shoes_id } = next;
             change({ outer_id, inner_id, top_id, bottom_id, shoes_id });
             setSource(id);
+            setPins([]);
             open("home");
           }}
         />
@@ -293,11 +325,16 @@ function App() {
           editing={!saved && outfits.some((x) => x.id === source)}
           suggested={!!tip && sameLook(tip, look)}
           busy={busy}
-          onSuggest={suggest}
-          onPalettes={() => {
-            setTips([]);
-            setTip(null);
-          }}
+          occasion={occasion}
+          onOccasion={pickOccasion}
+          pins={pins}
+          onPin={(id) =>
+            setPins(
+              pins.includes(id) ? pins.filter((x) => x !== id) : [...pins, id],
+            )
+          }
+          onSuggest={() => suggest()}
+          onPalettes={() => setTips(null)}
           onPick={(slot, id) =>
             change(wearItem(look, slots[slot].key, id, clothes))
           }
