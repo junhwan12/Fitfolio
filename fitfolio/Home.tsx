@@ -21,6 +21,7 @@ function PickerSheet({
   look,
   clothes,
   pins,
+  busy,
   onPin,
   onPick,
   onClose,
@@ -29,6 +30,8 @@ function PickerSheet({
   look: Look;
   clothes: Clothes[];
   pins: number[];
+  /** 추천을 받는 중에는 막아, 늦게 온 추천이 방금 고른 옷을 바꾸지 않게 한다 */
+  busy: boolean;
   onPin: (id: number) => void;
   onPick: (slot: number, id: number | null) => void;
   onClose: () => void;
@@ -85,6 +88,7 @@ function PickerSheet({
                 className={pins.includes(current.id) ? "blue" : "gray"}
                 aria-pressed={pins.includes(current.id)}
                 aria-label="추천받을 때 이 옷 고정"
+                disabled={busy}
                 onClick={() => onPin(current.id)}
               >
                 <Pin aria-hidden="true" />
@@ -95,6 +99,7 @@ function PickerSheet({
               <button
                 className="gray"
                 aria-label={name + " 빼기"}
+                disabled={busy}
                 onClick={() => onPick(shown, null)}
               >
                 빼기
@@ -112,6 +117,7 @@ function PickerSheet({
                     <button
                       className={look[key] === item.id ? "picked" : ""}
                       aria-current={look[key] === item.id}
+                      disabled={busy}
                       onClick={() => onPick(shown, item.id)}
                     >
                       <Photo item={item} />
@@ -320,6 +326,7 @@ export function Home({
         look={look}
         clothes={clothes}
         pins={pins}
+        busy={busy}
         onPin={(id) => {
           onPin(id);
           pick(-1);

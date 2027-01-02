@@ -179,7 +179,11 @@ def recommend(
     chance = random.Random(weather.date.isoformat())
     keep = keep or {}
     # 겹친 옷은 추천하지 않고, 고정했을 때만 그대로 둔다
-    inner = next((x for x in clothes if x["id"] == keep.get("inner_id")), None)
+    inner = next(
+        (x for x in clothes if x["id"] == keep.get("inner_id") and not x["retired_on"]), None
+    )
+    if "inner_id" in keep and not inner:
+        return []
     pools = []
     for slot, type in SLOTS.items():
         own = [x for x in clothes if x["type"] == type and not x["retired_on"] and x != inner]
