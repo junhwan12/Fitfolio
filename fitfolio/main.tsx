@@ -30,10 +30,27 @@ const pages = [
 ] as const;
 type Page = (typeof pages)[number]["key"];
 
+// 브라우저가 저장소를 막으면 기억하지 못할 뿐 나머지 기능은 그대로 쓴다
+function recall(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function remember(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // 새로고침하면 고르던 코디나 상황이 사라진다
+  }
+}
+
 // 고르던 코디를 불러온다. 손상됐거나 옷장에 없는 옷이 있는 자리는 비운다
 function loadDraft(clothes: Clothes[]): Look | null {
   try {
-    const data = JSON.parse(localStorage.getItem(draftKey) ?? "null");
+    const data = JSON.parse(recall(draftKey) ?? "null");
     if (!data) return null;
     let look = emptyLook;
     for (const slot of slots)
@@ -60,8 +77,7 @@ function App() {
     [tip, setTip] = useState<Look | null>(null),
     // 추천받을 상황. 고르지 않으면 모든 옷에서 추천한다
     [occasion, setOccasion] = useState<Occasion | null>(
-      () =>
-        occasions.find((x) => x === localStorage.getItem(occasionKey)) ?? null,
+      () => occasions.find((x) => x === recall(occasionKey)) ?? null,
     ),
     // 추천을 받아도 바꾸지 않을 옷의 번호
     [pins, setPins] = useState<number[]>([]),
@@ -114,11 +130,7 @@ function App() {
     // 코디에서 빠진 옷은 고정도 풀린다
     setPins((ids) => ids.filter((id) => Object.values(next).includes(id)));
     setError(null);
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {
-      // 저장하지 못하면 새로고침할 때 고르던 코디만 사라진다
-    }
+    remember(draftKey, JSON.stringify(next));
   }
   const replace = (next: Clothes) =>
     setClothes((all) => all!.map((x) => (x.id === next.id ? next : x)));
@@ -198,10 +210,8 @@ function App() {
   // 상황을 고르면 바로 추천한다. 켜진 것을 다시 누르면 꺼지기만 한다
   function pickOccasion(next: Occasion | null) {
     setOccasion(next);
-    if (next) {
-      localStorage.setItem(occasionKey, next);
-      suggest(next);
-    } else localStorage.removeItem(occasionKey);
+    remember(occasionKey, next);
+    if (next) suggest(next);
   }
   const save = () =>
     run(async () => {
@@ -285,13 +295,14 @@ function App() {
               await request<Clothes>("clothes/" + id, "PATCH", { short_name }),
             )
           }
-          onRetire={async (id, retire) =>
+          onRetire={async (id, retire) => {
             replace(
               await request<Clothes>("clothes/" + id, "PATCH", {
                 retired_on: retire ? day() : null,
               }),
-            )
-          }
+            );
+            setPins((ids) => ids.filter((x) => x !== id));
+          }}
           onPhoto={async (id, file) => {
             const next = await request<Clothes>(
               "clothes/" + id + "/photo",

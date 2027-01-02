@@ -168,6 +168,9 @@ def test_keep_chosen_clothes():
 
     # 정리했거나 자리에 맞지 않는 옷
     assert recommend(CLOSET, {}, sky(0, 5), keep={"top_id": shorts}) == []
+    closet = [x | {"retired_on": DAY} if x["id"] == shirt else x for x in CLOSET]
+    for slot in ("inner_id", "top_id"):
+        assert recommend(closet, {}, sky(0, 5), keep={slot: shirt}) == []
 
 
 def test_liked_palette_comes_first():
