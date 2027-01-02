@@ -31,6 +31,16 @@ podman-compose up -d --build
 
 DB에는 `podman exec -it fitfolio_db_1 psql -U fitfolio`로 접속한다. 노트북 밖은 물론 노트북에도 포트를 열지 않았다. `.env`의 비밀번호는 빈 볼륨으로 처음 켤 때만 적용되므로, 나중에 `.env`만 고쳐서는 바뀌지 않는다.
 
+### 휴대폰에서 접속
+
+같은 [Tailscale](https://tailscale.com/) 계정으로 로그인한 내 기기에서만 접속한다. 포트는 지금처럼 `127.0.0.1`에만 열고 공유기 설정도 바꾸지 않는다. 앱에 로그인이 없으므로 `tailscale funnel`로 인터넷에 공개하거나 다른 사람을 초대하지 않는다.
+
+1. 노트북(Windows)과 휴대폰에 Tailscale을 설치하고 같은 계정으로 로그인한다. WSL에는 설치하지 않는다.
+2. Windows PowerShell에서 `tailscale serve --bg 5173`을 실행한다. 나온 `https://` 주소가 접속 주소다.
+3. 그 주소에서 `https://`와 끝의 `/`를 뺀 이름을 `.env`의 `APP_HOST`에 적고 `podman-compose down`, `podman-compose up -d`를 차례로 실행한다. 적지 않은 이름으로 온 요청은 Vite가 거부한다.
+
+노트북이 켜져 있고 컨테이너가 실행 중이어야 한다. 그만 쓸 때는 `tailscale serve reset`을 실행한다.
+
 ### 보유한 옷 가져오기
 
 새 DB에는 테이블을 먼저 만든다. 시트의 `보유` 탭을 CSV로 받아 저장소 밖에 두고, 정리한 뒤 넣는다. 한 번 더 실행하면 옷이 중복되므로 빈 테이블에만 넣는다.
@@ -80,7 +90,7 @@ mkdir -p ~/.config/fitfolio
 nano ~/.config/fitfolio/body.txt  # 체형. 예: 성인 남성, 키 000cm, 보통 체격
 ```
 
-WSL을 켤 때 자동으로 실행되도록 systemd에 등록한다. 저장소는 `~/projects/fitfolio`에 있다고 가정한다. `.service` 파일을 고치면 다시 복사하고 `daemon-reload`와 `restart`를 실행한다.
+WSL을 켤 때 자동으로 실행되도록 systemd에 등록한다. 저장소는 `~/projects/fitfolio`에 있다고 가정한다. `codex`가 `~/.local/bin`이 아닌 곳에 설치됐으면(`command -v codex`로 확인) 파일의 `PATH`에 그 폴더를 더한다. `.service` 파일을 고치면 다시 복사하고 `daemon-reload`와 `restart`를 실행한다.
 
 ```sh
 mkdir -p ~/.config/systemd/user
