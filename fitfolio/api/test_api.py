@@ -276,7 +276,13 @@ def test_recommendations(ids, clock):
     weather.saved.update(hourly=forecast(5), at=time.monotonic())
     looks = api.get("/api/recommendations").json()
     assert {x["bottom_id"] for x in looks} == {ids["pants"]}
+    assert api.get("/api/recommendations?occasion=출근").status_code == 200
+    assert api.get("/api/recommendations?occasion=등산").status_code == 422
     # 추천한 코디는 그대로 저장할 수 있다
+    assert api.post("/api/outfits", json=looks[0]).status_code == 200
+    kept = {"inner_id": ids["jacket"], "top_id": ids["tee"]}
+    looks = api.get("/api/recommendations", params={"occasion": "주말"} | kept).json()
+    assert looks and all(x | kept == x for x in looks)
     assert api.post("/api/outfits", json=looks[0]).status_code == 200
 
 

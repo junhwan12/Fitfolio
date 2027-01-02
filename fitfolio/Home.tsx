@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, Check, Palette, Plus, X } from "lucide-react";
-import { fits, isComplete, nameOf, slots, type Clothes, type Look } from "./api";
+import { Bookmark, Check, Palette, Pin, Plus, X } from "lucide-react";
+import {
+  fits,
+  isComplete,
+  nameOf,
+  occasions,
+  slots,
+  type Clothes,
+  type Look,
+  type Occasion,
+} from "./api";
 import { ItemFilter } from "./ItemFilter";
 import { PaletteSheet } from "./PaletteSheet";
 import { Photo } from "./Photo";
@@ -11,12 +20,16 @@ function PickerSheet({
   slot,
   look,
   clothes,
+  pins,
+  onPin,
   onPick,
   onClose,
 }: {
   slot: number;
   look: Look;
   clothes: Clothes[];
+  pins: number[];
+  onPin: (id: number) => void;
   onPick: (slot: number, id: number | null) => void;
   onClose: () => void;
 }) {
@@ -33,6 +46,7 @@ function PickerSheet({
     } else if (slot < 0 && sheet.open) sheet.close();
   }, [slot]);
   const { key, name, optional } = slots[shown];
+  const current = clothes.find((x) => x.id === look[key]);
   // 이미 입은 아우터와 상의는 겹쳐 입을 수 없다
   const items = clothes.filter(
     (x) =>
@@ -59,10 +73,34 @@ function PickerSheet({
             <X />
           </button>
         </div>
-        {optional && look[key] !== null && (
-          <button className="gray none" onClick={() => onPick(shown, null)}>
-            {name} 빼기
-          </button>
+        {current && (
+          <div className="current">
+            <Photo item={current} />
+            <p>
+              지금 고른 옷
+              <b>{nameOf(current)}</b>
+            </p>
+            {!current.retired_on && (
+              <button
+                className={pins.includes(current.id) ? "blue" : "gray"}
+                aria-pressed={pins.includes(current.id)}
+                aria-label="추천받을 때 이 옷 고정"
+                onClick={() => onPin(current.id)}
+              >
+                <Pin aria-hidden="true" />
+                고정
+              </button>
+            )}
+            {optional && (
+              <button
+                className="gray"
+                aria-label={name + " 빼기"}
+                onClick={() => onPick(shown, null)}
+              >
+                빼기
+              </button>
+            )}
+          </div>
         )}
         {items.length === 0 && <p>고를 수 있는 옷이 없어요.</p>}
         {items.length > 0 && (
@@ -100,6 +138,10 @@ export function Home({
   editing,
   suggested,
   busy,
+  occasion,
+  pins,
+  onOccasion,
+  onPin,
   onSuggest,
   onPalettes,
   onPick,
@@ -118,6 +160,11 @@ export function Home({
   /** 지금 보이는 코디가 추천받은 것인지 */
   suggested: boolean;
   busy: boolean;
+  occasion: Occasion | null;
+  /** 추천을 받아도 바꾸지 않을 옷의 번호 */
+  pins: number[];
+  onPin: (id: number) => void;
+  onOccasion: (occasion: Occasion | null) => void;
   onSuggest: () => void;
   /** 좋아하는 색 조합을 바꿨을 때 */
   onPalettes: () => void;
@@ -148,21 +195,34 @@ export function Home({
         </time>
         <div className="title-row">
           <h1>오늘의 코디</h1>
-          <div>
-            <button
-              className="gray"
-              aria-label="좋아하는 색 조합"
-              aria-haspopup="dialog"
-              onClick={() => choose(true)}
-            >
-              <Palette aria-hidden="true" />
-            </button>
-            <button className="gray" disabled={busy} onClick={onSuggest}>
-              {suggested ? "다른 추천" : "추천 받기"}
-            </button>
-          </div>
+          <button className="gray" disabled={busy} onClick={onSuggest}>
+            {suggested ? "다른 추천" : "추천 받기"}
+          </button>
         </div>
         <WeatherLine today={today} />
+        <div className="occasions">
+          <div role="group" aria-label="추천받을 상황">
+            {occasions.map((x) => (
+              <button
+                key={x}
+                className={occasion === x ? "blue" : "gray"}
+                aria-pressed={occasion === x}
+                disabled={busy}
+                onClick={() => onOccasion(occasion === x ? null : x)}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+          <button
+            className="gray"
+            aria-label="좋아하는 색 조합"
+            aria-haspopup="dialog"
+            onClick={() => choose(true)}
+          >
+            <Palette aria-hidden="true" />
+          </button>
+        </div>
         <div aria-live="polite">
           {complete ? (
             <ul className="names">
@@ -194,13 +254,18 @@ export function Home({
       <div className="look">
         {slots.map(({ key, name }, s) => {
           const item = items[s];
+          const pinned = item && pins.includes(item.id);
           return (
             <button
               key={key}
               id={"slot-" + s}
               className={key.replace("_id", "") + (item ? "" : " empty")}
               aria-haspopup="dialog"
-              aria-label={item ? `${name} ${nameOf(item)} 바꾸기` : `${name} 고르기`}
+              aria-label={
+                item
+                  ? `${name} ${nameOf(item)} 바꾸기${pinned ? ", 고정함" : ""}`
+                  : `${name} 고르기`
+              }
               onClick={() => pick(s)}
             >
               {item ? (
@@ -211,6 +276,7 @@ export function Home({
                   {key === "inner_id" ? "겹쳐 입기" : name}
                 </span>
               )}
+              {pinned && <Pin className="pin" aria-hidden="true" />}
             </button>
           );
         })}
@@ -253,6 +319,11 @@ export function Home({
         slot={slot}
         look={look}
         clothes={clothes}
+        pins={pins}
+        onPin={(id) => {
+          onPin(id);
+          pick(-1);
+        }}
         onPick={(s, id) => {
           onPick(s, id);
           pick(-1);
